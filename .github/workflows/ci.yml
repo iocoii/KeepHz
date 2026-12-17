@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          # Install only the platform and build-tools explicitly requested below.
+          packages: ''
+      - name: Install Android build dependencies
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build engine
+        run: |
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          export D8_BIN="$ANDROID_HOME/build-tools/35.0.0/d8"
+          ./scripts/build.sh
+      - name: Verify reference checksum
+        working-directory: tools
+        run: |
+          sha256sum keephz.jar
+          sha256sum --check keephz.jar.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keephz-engine
+          path: |
+            tools/keephz.jar
+            tools/keephz.jar.sha256
+          if-no-files-found: error
+
+  muxer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run desktop JVM contracts
+        run: ./tests/mux/run.sh
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile Python tools and scripts
+        run: python -m py_compile tools/*.py tools/keephz_ui/*.py scripts/*.py
+      - name: Run Python tests when present
+        shell: bash
+        run: |
+          if [[ -d tests/python ]]; then
+            python -m pip install pytest
+            python -m pytest -q tests/python
+          else
+            echo 'tests/python is absent; skipping pytest.'
+          fi
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+      - name: Check shell scripts
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          shell_scripts=(scripts/*.sh tests/**/*.sh)
+          shellcheck --severity=warning "${shell_scripts[@]}"

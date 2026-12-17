@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android build dependencies
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build engine
+        run: |
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          export D8_BIN="$ANDROID_HOME/build-tools/35.0.0/d8"
+          ./scripts/build.sh
+      - name: Verify reference checksum
+        working-directory: tools
+        run: |
+          sha256sum keephz.jar
+          sha256sum --check keephz.jar.sha256
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require reviewed runtime download checksums
+        run: python3 packaging/update-runtime-manifest.py --check
+      - name: Assemble Windows and Linux downloads
+        run: bash packaging/make-dist.sh "$GITHUB_REF_NAME"
+      - name: Verify release checksums
+        working-directory: dist/release
+        run: sha256sum --check SHA256SUMS
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          fail_on_unmatched_files: true
+          files: |
+            dist/release/keephz.jar
+            dist/release/keephz.jar.sha256
+            dist/release/KeepHz-*-windows.zip
+            dist/release/KeepHz-*-linux.tar.gz
+            dist/release/SHA256SUMS

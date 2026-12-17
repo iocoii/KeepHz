@@ -1,0 +1,84 @@
+# Virtualenv & Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Binaries & large tools/dumps
+tools/android-jar/
+tools/jadx.zip
+decompiled/
+framework/
+binaries/libagp.so
+binaries/libagp_debug.elf
+binaries/libagpalg.so
+binaries/libhwaps.so
+build/
+
+# Capture media: raw sessions, benchmarks and gameplay never belong in git
+recordings/
+logs/*.log
+logs/*.pid
+logs/*.mp4
+# Per-session telemetry stays local; the runs cited in a report are copied
+# into results/ next to that report.
+logs/*.csv
+logs/*.stop
+
+# Generated output of the highlight pipeline (clips, exports, runtime state)
+editing/output/
+editing/data/eval/
+editing/data/video_registry.json
+# Extracted reference frames: single-session research material
+editing/research/
+
+# Results of the race-condition harness (machine-local runs)
+results/race_condition/*.txt
+results/race_condition/*.log
+
+# Build output: rebuild with ./scripts/build.sh, never commit
+tools/*.jar
+
+# Built Android artifacts and third-party helper APKs
+tools/*.apk
+tools/*.idsig
+tools/android-helper-apks/
+*.keystore
+
+# Local machine state and scratch directories
+config/wireless.conf
+config/adb-wireless-serial
+logs/*.txt
+.commandcode/
+untitled-project/
+
+# Generated public export (see docs/PUBLIC_REPO.md)
+dist/
+
+# First-launch downloads (kept beside the extracted application)
+runtime/
+
+# Private working notes and unrelated local projects (never published)
+local-notes/
+LOCAL_NOTES.md
+Scheda.md
+KeepHz/
+editing/
+# Private device dumps, evidence captures and exported sessions stay local only
+snapshots/
+results/wireless-wip/*.ts
+results/sessions/
+# Vendored analysis tools and generated artifacts stay on disk only
+tools/jadx/
+tools/d8/
+tools/smali/
+tools/smali_out/
+tools/scrcpy-linux-x86_64-v4.1/
+tools/scrcpy-server*
+tools/classes_patched.dex
+tools/force120.jar
+tools/testvd.jar
+tools/jadx.zip
+
+# Build output: rebuild with ./scripts/build.sh, never commit
+tools/*.jar

@@ -1,0 +1,20 @@
+# Normalize line endings: the mixed CRLF/LF tree is a real cause of failures
+# when the Windows launchers are edited on Linux and vice versa.
+* text=auto eol=lf
+
+*.sh    text eol=lf
+*.py    text eol=lf
+*.java  text eol=lf
+*.md    text eol=lf
+*.yaml  text eol=lf
+*.conf  text eol=lf
+
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# Binary evidence and build outputs
+*.jar   binary
+*.ts    binary
+*.png   binary
+*.zip   binary

@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Read-only fake adb backed by repository snapshots; suitable for manual smoke tests.
+
+Copy this executable to a temporary PATH directory as `adb`. UI_FAKE_ADB_ROOT
+must point at the repository if the executable has been copied elsewhere.
+UI_FAKE_ADB_STATE may name a text file containing connected (default), fallback,
+disconnected, multiple, unauthorized, offline, critical, or broken-probe.
+"""
+import os
+from pathlib import Path
+import sys
+
+
+root = Path(os.environ["UI_FAKE_ADB_ROOT"]) if os.environ.get("UI_FAKE_ADB_ROOT") else Path(__file__).resolve().parents[3]
+snapshot = root / "snapshots/20260827_160422_cod_120_running"
+fixtures = root / "tests/python/fixtures"
+state_file = os.environ.get("UI_FAKE_ADB_STATE")
+state = Path(state_file).read_text().strip() if state_file else "connected"
+args = sys.argv[1:]
+if args[:1] == ["-s"]:
+    args = args[2:]
+if args == ["devices"]:
+    print("List of devices attached")
+    if state != "disconnected":
+        print("UI-FAKE\t" + (state if state in {"unauthorized", "offline"} else "device"))
+    if state == "multiple":
+        print("UI-SECOND\tdevice")
+elif args == ["shell", "getprop"]:
+    print((snapshot / "getprop.txt").read_text())
+elif args == ["shell", "dumpsys display"]:
+    print((snapshot / "dumpsys_display.txt").read_text())
+elif args and args[0] == "shell" and "__RECENTS__" in " ".join(args):
+    print("__RECENTS__")
+    print("* Recent #0: Task{abc #42 type=standard A=10123:com.example.game U=0 visible=true}")
+    print("  intent={act=android.intent.action.MAIN cmp=com.example.game/.MainActivity}")
+    print("* Recent #1: Task{def #7 type=standard A=10100:com.example.other U=0 visible=false}")
+    print("  intent={act=android.intent.action.MAIN cmp=com.example.other/.Main}")
+    print("__PROCS__")
+    print("NAME")
+    print("com.example.game")
+    print("com.honor.bypass.KeepHz")
+    print("__END__")
+elif args and args[0] == "shell" and "__SF__" in " ".join(args):
+    if state == "broken-probe":
+        print("error: device disconnected", file=sys.stderr)
+        sys.exit(1)
+    sections = {}
+    if "__THERMAL__" in " ".join(args):
+        thermal = (fixtures / "ui_thermal_hal.txt").read_text()
+        if state == "critical":
+            thermal = thermal.replace("Thermal Status: 0", "Thermal Status: 3").replace("mValue=35.689", "mValue=46.1")
+        sections.update({
+            "THERMAL": thermal,
+            "BATTERY": (fixtures / "ui_battery.txt").read_text(),
+            "CURRENT": "-850000",
+            "VOLTAGE": "3798000",
+            "TOP": "topResumedActivity=ActivityRecord{42 u0 com.activision.callofduty.shooter/.MainActivity t7}",
+            "PS": "ARGS\n/system/bin/app_process / com.honor.bypass.KeepHz\n",
+        })
+    sections.update({
+        "SF": "unavailable" if state == "fallback" else (snapshot / "dumpsys_surfaceflinger.txt").read_text(),
+        "LAYER": "SurfaceView[com.activision.callofduty.shooter/.MainActivity](BLAST)#42",
+        "LATENCY": (fixtures / "ui_surface_latency.txt").read_text(),
+        "LOG": (fixtures / "ui_engine_log.txt").read_text(),
+    })
+    for marker, value in sections.items():
+        print("__" + marker + "__")
+        print(value)
+    print("__END__")
+else:
+    print("fake adb: unexpected command", file=sys.stderr)
+    sys.exit(2)

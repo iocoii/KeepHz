@@ -1,0 +1,59 @@
+name: KeepHz device compatibility report
+description: Report KeepHz results on an HONOR device.
+title: "[Device] "
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Device model
+      placeholder: HONOR 200 Pro
+    validations:
+      required: true
+  - type: input
+    id: magicos
+    attributes:
+      label: MagicOS version
+      description: Include the build number if available.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor output
+      description: Paste the output of ./scripts/keephz.sh doctor.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: refresh
+    attributes:
+      label: Does the physical panel stay at 120 Hz during capture?
+      options:
+        - "Not tested"
+        - "Yes"
+        - "No"
+    validations:
+      required: true
+  - type: input
+    id: fps
+    attributes:
+      label: Capture FPS
+      placeholder: "60, 120, or not tested"
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport used
+      options:
+        - "Not tested"
+        - "USB (adb forward)"
+        - "Wi-Fi push"
+        - "Wi-Fi pull"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Describe observed behavior, errors, and any relevant setup details.

@@ -1,0 +1,4 @@
+[KeepHz] Starting capture at 120 FPS
+[KeepHz] A/V Active: 120.0 FPS | Video: 10.01 Mbps | Clients: raw=0 unified=1 | AudioLag: 1.1 ms
+[KeepHz] A/V Active: 119.8 FPS | Video: 9.87 Mbps | Clients: raw=1 unified=2 | AudioLag: 3.2 ms
+[KeepHz] Encoder heartbeat
