@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "arm": "refresh",
+  "requested_fps": 120,
+  "layers": {
+    "panel_hz": [
+      60.0,
+      60.0
+    ],
+    "encoded_pictures_per_s": 59.876,
+    "encoder_self_reported_fps": null,
+    "distinct_source_images_per_s": 59.876,
+    "distinct_source_images": 1017,
+    "container_frames": 1018
+  },
+  "frame_ids": {
+    "schema_version": 1,
+    "target_fps": 120,
+    "duration_pts_s": 16.985,
+    "decoded_frames": 1018,
+    "decoded_fps": 59.876,
+    "valid_ids": 1018,
+    "invalid_ids": 0,
+    "repeated_ids": 0,
+    "forward_id_changes": 1017,
+    "skipped_id_values": 0,
+    "reversed_ids": 0,
+    "observed_source_id_fps_lower_bound": 59.876,
+    "pts_interval_ms": {
+      "median": 17.0,
+      "p95": 18.0,
+      "max": 23.0
+    },
+    "passes_capture_gate": false
+  },
+  "passes_capture_gate": false
+}

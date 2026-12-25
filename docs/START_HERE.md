@@ -24,7 +24,7 @@ You can turn USB debugging off again when you no longer use KeepHz.
 
 ## 2. Download and open
 
-1. Visit [GitHub Releases](../releases/latest). Download `KeepHz-<version>-windows.zip` for Windows or `KeepHz-<version>-linux.tar.gz` for Linux. Choose the release archive, not GitHub's “Source code” archive.
+1. Visit [GitHub Releases](../../../releases/latest). Download `KeepHz-<version>-windows.zip` for Windows or `KeepHz-<version>-linux.tar.gz` for Linux. Choose the release archive, not GitHub's “Source code” archive.
 2. Extract **all** files into a folder you can write to, such as a folder under Documents. Do not launch from inside the compressed archive.
 3. On Windows, double-click **KeepHz.cmd**. On Linux, double-click **Start-KeepHz.sh** and choose **Run in Terminal** if offered. If your file manager will not run it, open its Properties, allow execution as a program and try again. You can also open a terminal in the extracted folder and run `./Start-KeepHz.sh`.
 

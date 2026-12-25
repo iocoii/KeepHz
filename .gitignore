@@ -52,7 +52,6 @@ logs/*.txt
 .commandcode/
 untitled-project/
 
-# Generated public export (see docs/PUBLIC_REPO.md)
 dist/
 
 # First-launch downloads (kept beside the extracted application)
@@ -82,3 +81,12 @@ tools/jadx.zip
 
 # Build output: rebuild with ./scripts/build.sh, never commit
 tools/*.jar
+
+# Frame-ID clips are local evidence, never published
+results/frames/*/clip.mkv
+
+# Copied from tools/keephz_ui by android-recorder/build.sh
+android-recorder/assets/style.css
+android-recorder/assets/chart.js
+results/frames/*/*
+!results/frames/*/evidence.json

@@ -22,8 +22,8 @@ if [ -f "$REPO_ROOT/config/wireless.conf" ]; then
     . "$REPO_ROOT/config/wireless.conf"
 fi
 
-PORT=12345
-OBS_PORT=12347
+PORT="${PORT:-12345}"
+OBS_PORT="${OBS_PORT:-12347}"
 AUTO_SIZE=0
 if [ -z "${_ENV_WIDTH:-${WIDTH:-}}" ] && [ -z "${_ENV_HEIGHT:-${HEIGHT:-}}" ]; then
     AUTO_SIZE=1
@@ -229,7 +229,7 @@ EOF
     AUDIO_UID="-1"
     if [ -n "$GAME_PACKAGE" ]; then
         AUDIO_UID=$($ADB shell "cmd package list packages -U $GAME_PACKAGE 2>/dev/null" \
-          | tr -d '\r' | awk -v package="package:$GAME_PACKAGE" '$1 == package {sub(/^uid:/, "", $2); print $2; exit}' || true)
+          | tr -d '\r' | awk -v package="package:$GAME_PACKAGE" '$1 == package {sub(/^uid:/, "", $2); split($2, ids, ","); print ids[1]; exit}' || true)
         AUDIO_UID="${AUDIO_UID:--1}"
     fi
     echo "[*] Launching KeepHz background daemon (playback UID: ${AUDIO_UID})..."

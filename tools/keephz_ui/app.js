@@ -31,9 +31,8 @@
   function percentage(value) {
     if (!finite(value)) return "—";
     const clamped = Math.max(0, Math.min(100, value));
-    // Truncate, including values just below 100: never imply perfect retention.
-    const thousandths = Math.min(clamped < 100 ? 99999 : 100000, Math.floor(clamped * 1000));
-    return `${(thousandths / 1000).toFixed(3)}%`;
+    // Round down, including values just below 100: never imply perfect retention.
+    return clamped === 100 ? "100%" : `${(Math.floor(clamped * 10) / 10).toFixed(1)}%`;
   }
 
   function feedback(message, error = false) {
@@ -41,8 +40,9 @@
     clearTimeout(feedbackTimer);
     element.textContent = message;
     element.classList.toggle("error-notice", error);
+    element.setAttribute("role", error ? "alert" : "status");
     element.hidden = false;
-    if (!error) feedbackTimer = setTimeout(() => { element.hidden = true; }, 12000);
+    feedbackTimer = setTimeout(() => { element.hidden = true; }, error ? 20000 : 6000);
   }
 
   async function request(path, payload) {
@@ -64,22 +64,25 @@
     $("connection").className = `connection ${connected ? "connected" : "reconnecting"}`;
     text("connection-text", !serverAvailable ? "Reconnecting to server" : connected ? "Device connected" : "Waiting for device");
     const message = !serverAvailable
-      ? "The local server is unavailable. Reconnecting automatically; live values are paused."
-      : state?.error || (!state?.connected ? "No device connected. Connect a device over USB and authorize USB debugging." : "");
+      ? "This page lost its local server and is trying to reconnect. Live values are paused."
+      : connected ? state?.error || "" : "";
     $("error-banner").hidden = !message;
     $("error-banner").textContent = message;
     const connectionState = state?.connection_state || (state?.connected ? "connected" : "no_device");
     const setup = {
-      missing_adb: ["ADB is missing", "ADB is missing: the launcher downloads it for you, or install Android platform-tools. Then follow the device setup steps below."],
-      no_device: ["No device", "No Android device detected. Connect your HONOR device with a USB data cable and follow these steps."],
-      unauthorized: ["Allow USB debugging", "Your device is connected but needs permission. Unlock it and tap Allow on the USB debugging popup. If the popup is missing, reconnect the cable."],
-      offline: ["Device offline", "ADB can see the device but cannot communicate with it. Unlock it, reconnect the USB cable, and check the debugging permission popup."],
-      multiple: ["Multiple devices", "More than one Android device is connected. Disconnect the others so only the device you want to capture remains."]
+      missing_adb: ["ADB is missing", "ADB is missing. The launcher downloads it for you, or install Android platform-tools. Then follow these steps."],
+      no_device: ["Looking for a device", "KeepHz needs USB debugging. You only do this once."],
+      unauthorized: ["Allow USB debugging", "Your device is plugged in and waiting for permission. Unlock it and tap Allow. If nothing is on screen, unplug the cable and plug it back in."],
+      offline: ["Device offline", "The device is there but does not answer. Unlock it, reconnect the cable, and check for the USB debugging prompt."],
+      multiple: ["Multiple devices", "More than one Android device is plugged in. Leave only the one you want to capture."]
     };
     $("getting-started").hidden = !serverAvailable || connected;
     const [label, help] = setup[connectionState] || setup.no_device;
-    text("setup-state", label);
+    text("setup-state", `${label}. This page checks by itself every few seconds.`);
     text("setup-message", help);
+    const titles = { unauthorized: "Tap Allow on your device", multiple: "Too many devices", offline: "The device does not answer", missing_adb: "ADB is missing" };
+    text("getting-started-title", titles[connectionState] || "Connect your HONOR");
+    document.body.dataset.view = serverAvailable && !connected ? "setup" : "live";
   }
 
   function renderLive() {
@@ -87,18 +90,20 @@
     const age = finite(sample.timestamp) ? Math.max(0, Date.now() / 1000 - sample.timestamp) : null;
     const fresh = serverAvailable && state?.connected && age !== null && age < 8;
     const hz = fresh && finite(sample.hz) ? sample.hz : null;
-    $("hz-indicator").className = `hz-indicator ${hz === null ? "unknown" : hz >= 119 ? "good" : hz >= 89 ? "warn" : "bad"}`;
-    text("panel-hz", hz === null ? "—" : hz.toFixed(hz >= 100 ? 1 : 2));
-    text("hz-label", hz === null ? "Waiting for a live panel reading" : hz >= 119 ? "Panel holding at 120 Hz" : "Physical display refresh rate");
-    text("sample-age", age === null ? "Waiting for telemetry" : !serverAvailable ? "Live telemetry paused" : age >= 8 ? `Last reading ${Math.floor(age)} s ago` : age < 2 ? "Updated just now" : `Updated ${Math.floor(age)} s ago`);
+    const engine = fresh ? sample.engine_running : null;
+    // At rest MagicOS lowers the refresh by itself: below 120 is a drop only while capturing.
+    $("hz-indicator").className = `hz-indicator ${hz === null ? "unknown" : hz >= 119 ? "good" : engine !== true ? "unknown" : hz >= 89 ? "warn" : "bad"}`;
+    text("panel-hz", hz === null ? "—" : Math.abs(hz - Math.round(hz)) < 0.05 ? String(Math.round(hz)) : hz.toFixed(1));
+    text("hz-label", hz === null ? "Waiting for a reading" : engine !== true ? "Not capturing" : hz >= 119 ? "Holding" : "Below 120 while capturing");
+    text("sample-age", age === null ? "now" : !serverAvailable ? "paused" : age >= 8 ? `Last reading ${Math.floor(age)} s ago` : "now");
     text("skin-temp", fresh ? temperature(sample.skin_c) : "—");
     text("battery-temp", fresh ? temperature(sample.battery_c) : "—");
-    text("thermal-status", fresh ? sample.thermal_label || (sample.thermal_status ?? "Unknown") : "Unknown");
-    text("foreground", fresh ? sample.foreground || "Unknown" : "—");
+    text("thermal-status", fresh ? sample.thermal_label || (sample.thermal_status ?? "—") : "—");
+    text("foreground", fresh ? sample.foreground || "—" : "—");
     $("foreground").title = fresh ? sample.foreground || "" : "";
     const reading = (value, unit, unknown = "—") => fresh && finite(value) ? `${value.toFixed(1)}${unit}` : unknown;
-    text("game-fps", reading(sample.game_fps, "", "Unknown"));
-    text("capture-fps", reading(sample.capture_fps, "", "Unknown"));
+    text("game-fps", reading(sample.game_fps, ""));
+    text("capture-fps", reading(sample.capture_fps, ""));
     text("worst-frame", reading(sample.worst_frame_ms, " ms"));
     text("cpu-temp", fresh ? temperature(sample.cpu_c) : "—");
     text("gpu-temp", fresh ? temperature(sample.gpu_c) : "—");
@@ -111,7 +116,7 @@
     if (finite(sample.current_ma)) batteryPower.push(`${Math.round(sample.current_ma)} mA`);
     text("battery-power", fresh && batteryPower.length ? batteryPower.join(" / ") : "—");
     const clients = sample.clients;
-    text("clients", fresh && clients ? `TS ${clients.unified ?? "?"} · Raw ${clients.raw ?? "?"}` : "—");
+    text("clients", fresh && clients ? `${clients.unified ?? "?"} stream, ${clients.raw ?? "?"} raw` : "—");
   }
 
   function renderThermal() {
@@ -120,8 +125,9 @@
     const level = thermal.level || "unknown";
     const activeWarning = ["warning", "critical"].includes(level);
     $("thermal-banner").hidden = !activeWarning;
+    document.body.dataset.heat = level;
     $("thermal-banner").className = `notice thermal-banner ${level}`;
-    text("thermal-title", level === "critical" ? "Critical temperature — cool the device now" : "Device warming up — reduce heat");
+    text("thermal-title", level === "critical" ? "Too hot. Cool the device now" : "The device is heating up");
     const age = finite(sample.timestamp) ? Math.max(0, Date.now() / 1000 - sample.timestamp) : Infinity;
     const stale = !serverAvailable || !state?.connected || age >= 8;
     const skin = finite(sample.skin_c) ? `Skin ${temperature(sample.skin_c)}. ` : "";
@@ -129,11 +135,12 @@
     text("thermal-message", `${stale ? "Last known reading; live temperature is unavailable. " : ""}${skin}${status}${level === "critical" ? "Stop capture and let the device cool." : "Heat can reduce game performance and capture quality."}`);
     const hold = finite(thermal.hold_seconds) ? thermal.hold_seconds : null;
     const elapsed = finite(thermal.critical_seconds) ? Math.max(0, thermal.critical_seconds) : 0;
-    text("thermal-countdown", thermal.auto_stop ? stale ? "Automatic stop is enabled, but live thermal monitoring is unavailable." : level === "critical" && hold !== null ? `Automatic stop enabled · critical for ${Math.floor(elapsed)} s / ${hold} s.` : "Automatic stop is enabled for sustained critical temperature." : "Automatic stop is off. Stop capture yourself if the device gets too hot.");
+    text("thermal-countdown", thermal.auto_stop ? stale ? "Automatic stop is on, but there is no live temperature reading." : level === "critical" && hold !== null ? `Stops by itself in ${Math.max(0, Math.ceil(hold - elapsed))} s.` : "It will stop by itself if it gets too hot." : "Automatic stop is off.");
     if (!settingsPending) $("auto-stop").checked = thermal.auto_stop === true;
     $("auto-stop").disabled = !serverAvailable || settingsPending;
     const criticalSkin = finite(thermal.critical_skin_c) ? `${thermal.critical_skin_c} °C` : "the critical threshold";
-    text("auto-stop-hint", `Off by default. Stops capture after ${hold === null ? "20" : hold} consecutive seconds at Severe thermal status or skin temperature ≥ ${criticalSkin}.`);
+    text("skin-limit", finite(thermal.critical_skin_c) ? `${thermal.critical_skin_c} °C` : "—");
+    text("auto-stop-hint", `Ends the capture after ${hold === null ? "20" : hold} seconds at ${criticalSkin} on the skin, or at Severe thermal status.`);
   }
 
   function renderControls() {
@@ -144,13 +151,13 @@
     const engine = available ? state.sample?.engine_running : null;
     text("engine-state", engine === true ? "Engine running" : engine === false ? "Engine stopped" : "Engine unknown");
     $("engine-dot").className = `dot${engine === true ? " running" : ""}`;
-    text("control-state", busy ? `${control.action || "Command"} in progress` : control.exit_code != null ? `Last exit: ${control.exit_code}` : "Idle");
+    text("control-state", longTask ? "" : busy ? `${control.action || "Command"} in progress` : control.exit_code ? `Last command failed (${control.exit_code})` : "");
     $("capture-settings").disabled = busy || requestPending;
     const foreground = state?.sample?.foreground || "";
     $("use-foreground").disabled = busy || requestPending || !available || !PACKAGE_NAME.test(foreground);
     $("refresh-apps").disabled = busy || requestPending || !available;
     const badge = $("foreground-badge");
-    if (available && PACKAGE_NAME.test(foreground)) { badge.textContent = `Open on device: ${foreground}`; badge.hidden = false; }
+    if (available && PACKAGE_NAME.test(foreground)) { badge.textContent = `Open now: ${foreground}`; badge.hidden = false; }
     else { badge.hidden = true; }
     for (const button of document.querySelectorAll("[data-action]")) {
       const action = button.dataset.action;
@@ -159,13 +166,23 @@
       if (action === "stop" && busy) button.disabled = requestPending || !available || !!control.cancelling;
     }
     $("cancel-button").hidden = !longTask;
-    text("cancel-button", longTask ? `Finish ${control.action}` : "Cancel current task");
+    // One main action at a time: start, then record, then finish.
+    $("start-button").hidden = engine === true || longTask;
+    $("record-button").hidden = engine !== true || longTask;
+    text("cancel-button", longTask ? control.action === "record" ? "Finish recording" : "Close preview" : "Cancel current task");
     $("open-folder").disabled = !serverAvailable || requestPending;
     const session = state?.session || {};
     $("export-button").disabled = !serverAvailable || exporting || session.started_at == null;
     text("export-button", exporting ? "Exporting…" : "Export session");
     renderRecording();
     renderStatus();
+  }
+
+  /* The last useful line a failed command printed, so the reason is where the eye already is. */
+  function lastLogReason() {
+    const lines = (Array.isArray(state?.logs) ? state.logs : []).map((entry) => String(entry.text ?? "").trim());
+    const reason = lines.reverse().find((line) => line && !line.startsWith(">") && !/finished \(exit/.test(line)) || "";
+    return reason.replace(/^\[.\]\s*(\w+:\s*)?/, "").slice(0, 220);
   }
 
   function renderStatus() {
@@ -178,32 +195,31 @@
     const engine = available ? sample.engine_running : null;
     let kind = "idle";
     let title = "KeepHz is idle";
-    let detail = "No capture, preview or recording is running. Choose a quality and press Start engine.";
+    let detail = "Choose a quality and press Start engine.";
     if (!serverAvailable) {
       kind = "error"; title = "Dashboard server unavailable";
-      detail = "The page cannot reach its local server. Reconnecting automatically.";
+      detail = "Reconnecting automatically.";
     } else if (busy && control.action === "record") {
       kind = "record"; title = "Recording";
-      const size = finite(recording.size_bytes) ? ` · ${(recording.size_bytes / 1048576).toFixed(1)} MB` : "";
-      detail = `Saving to ${recording.file || "the recordings folder"}${size}. Press Finish recording to stop and finalize the MP4.`;
+      detail = recording.file || "Saving to the recordings folder";
     } else if (busy && control.action === "preview") {
       kind = "preview"; title = "Preview open";
-      detail = "A separate player window on this PC is showing the live stream. Press Finish preview to close it.";
+      detail = "The player window on this PC shows the live stream.";
     } else if (busy) {
       kind = "running"; title = `${control.action || "Command"} in progress`;
       detail = "Wait for the command to finish before starting another action.";
     } else if (control.error) {
       kind = "error"; title = control.error;
-      detail = control.hint || "Open the activity log for details.";
+      detail = control.hint || lastLogReason() || "Open the activity log for details.";
     } else if (engine === true) {
       kind = "running"; title = "Capture engine running";
-      detail = "The tablet is capturing. Press Record to save a file, Preview for a player window on the PC, or Show tablet screen to watch it in this page.";
+      detail = "Ready for OBS. Press Record to save a file on this PC.";
     } else if (engine === false) {
       kind = "idle"; title = "Engine stopped";
-      detail = "The tablet is not capturing. Press Start engine to begin. Recording and preview need the engine running.";
+      detail = "Choose a quality and press Start engine.";
     } else if (!available) {
       kind = "error"; title = "No device connected";
-      detail = "Connect the HONOR device over USB and authorize USB debugging.";
+      detail = "";
     }
     banner.dataset.state = kind;
     text("status-title", title);
@@ -238,7 +254,7 @@
     text("screen-button", active ? "Hide tablet screen" : "Show tablet screen");
     let status = "Off";
     let note = "";
-    if (!hasFfmpeg) note = "FFmpeg is not available on this PC, so the browser screen view is disabled.";
+    if (!hasFfmpeg) note = "FFmpeg is not available on this PC, so this view is off.";
     else if (!available) note = "Connect the device to view its screen.";
     else if (engine !== true && !active) note = "Start the engine first to view the tablet screen here.";
     else if (active && screen.error) { status = "Error"; note = screen.error; }
@@ -246,6 +262,7 @@
     else if (active) { status = "Live"; note = "Updating a few times per second from the existing stream."; }
     text("screen-status", status);
     text("screen-note", note);
+    $("screen-stage").hidden = !active;
     const image = $("screen-image");
     const empty = $("screen-empty");
     if (active && screen.has_frame) {
@@ -299,7 +316,7 @@
 
   function renderSession() {
     const session = state?.session || {};
-    text("session-status", session.active ? (!state?.connected || state?.sample?.engine_running == null ? "Capture status unknown" : "Capture active") : session.started_at != null ? "Session complete" : "No session yet");
+    text("session-status", session.active ? (!state?.connected || state?.sample?.engine_running == null ? "capture status unknown" : "capturing") : session.started_at != null ? "last session" : "no session yet");
     text("session-percent", percentage(session.percent_120));
     text("session-duration", duration(session.duration_s));
     text("peak-temp", temperature(session.peak_temperature_c));
@@ -318,7 +335,7 @@
     $("device-last-seen").hidden = connected || !hasDevice;
     if (hasDevice) text("device-last-seen", `Last seen: ${device.model || "Unknown model"}`);
     text("device-model", device.model || "—");
-    text("device-magicos", device.magicos || "—");
+    text("device-magicos", (device.magicos || "—").replace(/^MagicOS_/, ""));
     text("device-soc", device.soc || "—");
     const doctor = state?.doctor || {};
     const rows = Array.isArray(doctor.rows) ? doctor.rows : [];
@@ -360,21 +377,70 @@
     text("log-status", state?.control?.busy ? `${state.control.action || "Command"} running` : "Command output");
   }
 
-  function drawChart() {
-    if (!window.KeepHzChart) return;
+  let cursor = null;
+
+  function palette() {
     const styles = getComputedStyle(document.documentElement);
     const color = (name) => styles.getPropertyValue(name).trim();
-    const model = window.KeepHzChart.drawChart($("history-chart"), state?.history || [], Date.now() / 1000, {
-      muted: color("--muted"), line: color("--line"), accent: color("--accent"), game: color("--game"),
-      capture: color("--capture"), skin: color("--skin"), battery: color("--battery"), cpu: color("--cpu"), gpu: color("--gpu")
+    return {
+      chart: { muted: color("--muted"), line: color("--line"), game: color("--game"), capture: color("--capture"),
+               skin: color("--skin"), battery: color("--battery"), cpu: color("--cpu") },
+      panel: { ink: color("--panel-ink"), muted: color("--panel-muted"), line: color("--panel-line"), drop: color("--panel-drop") }
+    };
+  }
+
+  function drawCharts() {
+    const charts = window.KeepHzChart;
+    if (!charts) return;
+    const colors = palette();
+    const history = state?.history || [];
+    const now = Date.now() / 1000;
+    charts.drawStrip($("refresh-strip"), history, now, colors.panel, cursor);
+    charts.drawChart($("rate-chart"), history, now, colors.chart, "rates", { cursor });
+    charts.drawChart($("heat-chart"), history, now, colors.chart, "heat", { cursor, limit: state?.thermal?.critical_skin_c });
+    const { readings, drops, lowest } = charts.dropSummary(history, now);
+    const summary = !history.length ? "No readings yet" : !readings ? "Not capturing" : !drops ? "No drops" : `${drops} ${drops === 1 ? "drop" : "drops"}, lowest ${Math.round(lowest)} Hz`;
+    if ($("strip-summary").textContent !== summary) text("strip-summary", summary);
+    $("strip-summary").classList.toggle("drops", drops > 0);
+    $("refresh-strip").setAttribute("aria-label", `Panel refresh rate over the last ten minutes: ${summary.toLowerCase()}`);
+  }
+
+  function describe(sample, id) {
+    const when = Math.max(0, Math.round(Date.now() / 1000 - sample.timestamp));
+    const ago = when < 60 ? `${when} s ago` : `${Math.floor(when / 60)} min ${when % 60} s ago`;
+    const line = (label, value, unit) => finite(value) ? `${label} ${value.toFixed(unit === " Hz" ? 0 : 1)}${unit}` : null;
+    const rows = id === "refresh-strip" ? [line("Panel", sample.hz, " Hz")]
+      : id === "rate-chart" ? [line("Game", sample.game_fps, " FPS"), line("Capture", sample.capture_fps, " FPS")]
+      : [line("Skin", sample.skin_c, " °C"), line("Battery", sample.battery_c, " °C"), line("CPU", sample.cpu_c, " °C"), line("GPU", sample.gpu_c, " °C")];
+    return [ago, ...rows.filter(Boolean)].join("\n");
+  }
+
+  function hideTip() { cursor = null; $("chart-tip").hidden = true; drawCharts(); }
+
+  // Pointing at one chart marks the same moment on all three.
+  for (const id of ["refresh-strip", "rate-chart", "heat-chart"]) {
+    const canvas = $(id);
+    canvas.addEventListener("pointermove", (event) => {
+      const bounds = canvas.getBoundingClientRect();
+      const wanted = Date.now() / 1000 - 600 * (1 - (event.clientX - bounds.left) / bounds.width);
+      const nearest = (state?.history || []).reduce((best, point) => finite(point.timestamp) && (!best || Math.abs(point.timestamp - wanted) < Math.abs(best.timestamp - wanted)) ? point : best, null);
+      if (!nearest || Math.abs(nearest.timestamp - wanted) > 8) { hideTip(); return; }
+      cursor = nearest.timestamp;
+      const tip = $("chart-tip");
+      tip.textContent = describe(nearest, id);
+      tip.hidden = false;
+      const left = Math.min(event.clientX + 16, window.innerWidth - tip.offsetWidth - 10);
+      const up = event.clientY - tip.offsetHeight - 14;
+      tip.style.transform = `translate(${left}px, ${up < 8 ? event.clientY + 18 : up}px)`;
+      drawCharts();
     });
-    if (model) $("chart-empty").hidden = model.hasData;
+    canvas.addEventListener("pointerleave", hideTip);
   }
 
   function render(nextState) {
     state = nextState;
     serverAvailable = true;
-    renderConnection(); renderLive(); renderThermal(); renderControls(); renderSession(); renderDevice(); renderLogs(); drawChart();
+    renderConnection(); renderLive(); renderThermal(); renderControls(); renderSession(); renderDevice(); renderLogs(); drawCharts();
   }
 
   const audioMode = () => document.querySelector("input[name=audio-mode]:checked").value;
@@ -530,9 +596,9 @@
     try { await navigator.clipboard.writeText(OBS_INPUT); feedback("OBS input address copied."); }
     catch (_) { feedback(`Copy this OBS input address: ${OBS_INPUT}`); }
   });
-  window.addEventListener("resize", drawChart);
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawChart);
-  setInterval(() => { if (state) { renderLive(); renderThermal(); drawChart(); } }, 1000);
+  window.addEventListener("resize", drawCharts);
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawCharts);
+  setInterval(() => { if (state) { renderLive(); renderThermal(); drawCharts(); } }, 1000);
 
   syncAudioMode();
   syncPresetFromAdvanced();
@@ -546,5 +612,5 @@
   window.addEventListener("pagehide", () => stream.close());
   // Re-establish events when the browser restores this page from its back/forward cache.
   window.addEventListener("pageshow", (event) => { if (event.persisted) window.location.reload(); });
-  drawChart();
+  drawCharts();
 })();

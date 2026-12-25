@@ -38,7 +38,7 @@ def test_ui_quality_presets_are_accessible_cards_not_a_select():
     assert 'role="radiogroup"' in html
     assert "Long sessions, lowest heat" in html
     assert "Short clips, high heat" in html
-    assert "Recommended" in html
+    assert "Recommended for most games" in html
     assert 'id="audio-gain"' in html
 
 
@@ -61,8 +61,7 @@ def test_chart_with_zero_and_one_samples_and_gaps():
     script = r"""
 const path = process.argv[1];
 const chart = require(path);
-const colors = {muted:'#000', line:'#111', accent:'#1', game:'#2', capture:'#3', skin:'#4',
-                battery:'#5', cpu:'#6', gpu:'#7'};
+const colors = {muted:'#000', line:'#111', game:'#2', capture:'#3', skin:'#4', battery:'#5', cpu:'#6'};
 function canvas() {
   const arcs = [];
   const calls = [];
@@ -94,7 +93,7 @@ const old = chart.chartModel([{timestamp: now - 700, hz: 120}], now - 600, now);
 const c0 = canvas();
 const m0 = chart.drawChart(c0, [], now, colors);
 const c1 = canvas();
-const m1 = chart.drawChart(c1, [{timestamp: now - 20, hz: 120}], now, colors);
+const m1 = chart.drawChart(c1, [{timestamp: now - 20, game_fps: 120}], now, colors);
 console.log(JSON.stringify({
   empty: empty.hasData, one: one.hasData, old: old.hasData, oneMaxRate: one.maxRate,
   oneMaxTemp: one.maxTemperature, segmentLengths: gap.map(s => s.length),
@@ -134,3 +133,53 @@ def test_ui_explains_capture_state_and_where_recordings_go():
     assert "Start the engine first; Preview and Record attach to it." in script
     assert "/api/screen" in script and "/api/screen/frame" in script
     assert "runtime/ffmpeg" in script or "FFmpeg is not available" in script
+
+
+def run_chart(script):
+    if not NODE:
+        pytest.skip("Node.js is not installed; chart logic test requires node")
+    result = subprocess.run([NODE, "-e", "const chart = require(process.argv[1]);" + script, str(UI / "chart.js")],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_refresh_strip_never_hides_a_drop_and_leaves_gaps_unknown():
+    data = run_chart(r"""
+const now = 10000;
+const at = (ago, hz, engine_running = true) => ({timestamp: now - ago, hz, engine_running});
+// Ten slots of 60 s. The drop shares its slot with good readings; the first slots have none.
+const slots = chart.refreshSlots([at(150, 120), at(145, 60), at(135, 120), at(5, 120)], now, 10);
+console.log(JSON.stringify(slots.map(slot => slot && slot.hz)));
+""")
+    assert data == [None, None, None, None, None, None, None, 60, None, 120]
+
+
+def test_drop_summary_counts_runs_only_while_capturing():
+    data = run_chart(r"""
+const now = 10000;
+const at = (ago, hz, engine_running = true) => ({timestamp: now - ago, hz, engine_running});
+console.log(JSON.stringify([
+  chart.dropSummary([], now),
+  chart.dropSummary([at(50, 120), at(45, 60), at(40, 60), at(35, 120), at(30, 90), at(25, 120)], now),
+  chart.dropSummary([at(50, 60, false), at(45, 60, null)], now),
+  chart.dropSummary([at(700, 60), at(10, 120)], now)
+]));
+""")
+    assert data == [
+        {"readings": 0, "drops": 0, "lowest": None},
+        {"readings": 6, "drops": 2, "lowest": 60},
+        {"readings": 0, "drops": 0, "lowest": None},
+        {"readings": 1, "drops": 0, "lowest": None},
+    ]
+
+
+def test_page_has_every_element_the_script_uses():
+    import re
+    html = (UI / "index.html").read_text(encoding="utf-8")
+    script = (UI / "app.js").read_text(encoding="utf-8")
+    ids = re.findall(r'id="([^"]+)"', html)
+    assert len(ids) == len(set(ids))
+    assert set(re.findall(r'(?:\$|text)\("([^"]+)"', script)) <= set(ids)
+    # The Content-Security-Policy blocks inline styles.
+    assert "style=" not in html

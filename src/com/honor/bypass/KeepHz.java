@@ -84,12 +84,20 @@ public class KeepHz {
             // Ablation switch for the controlled experiment: the bypass has exactly two
             // parts and either can be turned off without touching anything else.
             String ablation = args.length >= 13 && !args[12].isEmpty() ? args[12].trim() : "full";
-            if (!java.util.Set.of("full", "noname", "nogroup", "none").contains(ablation)) {
+            if (!java.util.Set.of("full", "noname", "nogroup", "none").contains(ablation)
+                    && !ablation.startsWith("name:") && !ablation.startsWith("flags:")) {
                 throw new IllegalArgumentException("Expected bypass full, noname, nogroup or none");
             }
             String displayName = ablation.equals("noname") || ablation.equals("none")
                     ? "KeepHzAblation" : "EncodeVirtualTest";
             int vdFlags = ablation.equals("nogroup") || ablation.equals("none") ? 16 : 2064;
+            // Probe arms: "name:<display name>" tries another whitelist token, "flags:<n>" tries
+            // other display flags under a name that is certainly not whitelisted.
+            if (ablation.startsWith("name:")) displayName = ablation.substring(5);
+            if (ablation.startsWith("flags:")) {
+                displayName = "KeepHzAblation";
+                vdFlags = Integer.parseInt(ablation.substring(6));
+            }
             // AOSP VirtualDisplayAdapter answers getRefreshRate() with the *requested* rate, or 60.0f
             // when none was requested (VirtualDisplayAdapter.REFRESH_RATE). A virtual display built
             // through the legacy five-argument call therefore presents at 60 Hz by construction,
@@ -171,8 +179,8 @@ public class KeepHz {
 
             // Pre-encoder frame limiting via GraphicBufferSource
             try {
-                setFloat.invoke(vFormat, "max-fps-to-encoder", (float) fps);
-                System.out.println("[+] GraphicBufferSource pre-encoder max-fps set to: " + (float) fps);
+                setFloat.invoke(vFormat, "max-fps-to-encoder", fps * 1.25f);
+                System.out.println("[+] GraphicBufferSource pre-encoder max-fps set to: " + fps * 1.25f);
             } catch (Throwable t) {
                 System.out.println("[-] Warning: max-fps-to-encoder could not be set: " + t.getMessage());
             }
@@ -219,9 +227,10 @@ public class KeepHz {
                     builderClass.getMethod("setFlags", int.class).invoke(builder, vdFlags);
                     builderClass.getMethod("setRequestedRefreshRate", float.class)
                             .invoke(builder, (float) requestedRefresh);
+                    builderClass.getMethod("setSurface", surfaceClass).invoke(builder, inputSurface);
                     Object config = builderClass.getMethod("build").invoke(builder);
-                    Method createFromConfig = dmClass.getMethod("createVirtualDisplay", configClass, surfaceClass);
-                    virtualDisplay = createFromConfig.invoke(dmInstance, config, inputSurface);
+                    Method createFromConfig = dmClass.getMethod("createVirtualDisplay", configClass);
+                    virtualDisplay = createFromConfig.invoke(dmInstance, config);
                     created = true;
                     System.out.println("[+] VirtualDisplay from config: name=" + displayName + " flags=" + vdFlags
                             + " requestedRefresh=" + requestedRefresh + " Hz (" + virtualDisplay + ")");

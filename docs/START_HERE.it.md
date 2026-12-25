@@ -24,7 +24,7 @@ Quando non usi più KeepHz puoi disattivare nuovamente il debug USB.
 
 ## 2. Scarica e apri
 
-1. Vai alle [release su GitHub](../releases/latest). Scarica `KeepHz-<version>-windows.zip` per Windows oppure `KeepHz-<version>-linux.tar.gz` per Linux. Scegli l'archivio della release, non gli archivi “Source code” di GitHub.
+1. Vai alle [release su GitHub](../../../releases/latest). Scarica `KeepHz-<version>-windows.zip` per Windows oppure `KeepHz-<version>-linux.tar.gz` per Linux. Scegli l'archivio della release, non gli archivi “Source code” di GitHub.
 2. Estrai **tutti** i file in una cartella in cui puoi scrivere, per esempio dentro Documenti. Non avviare il programma dall'interno dell'archivio compresso.
 3. Su Windows fai doppio clic su **KeepHz.cmd**. Su Linux fai doppio clic su **Start-KeepHz.sh** e scegli **Esegui nel terminale**, se richiesto. Se il gestore file non lo esegue, apri le Proprietà del file, consenti l'esecuzione come programma e riprova. In alternativa apri un terminale nella cartella estratta ed esegui `./Start-KeepHz.sh`.
 

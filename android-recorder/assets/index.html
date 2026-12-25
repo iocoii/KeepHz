@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>KeepHz</title>
+  <link rel="stylesheet" href="style.css">
+  <style>#capture-settings h3{margin-top:22px}.health{font-variant-numeric:tabular-nums}.app-list{max-height:260px;overflow:auto}.segmented.row{grid-auto-flow:column;grid-auto-columns:1fr;margin:8px 0 14px}.segmented.row span{text-align:center;padding:9px 6px}input[type=range]{width:100%;margin:12px 0 4px;accent-color:var(--solid)}.video-summary{margin:10px 0 14px;font-weight:600}select,.controls input[type=text]{width:100%}</style>
+  <script src="chart.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-view="live">
+  <header class="top">
+    <span class="brand"><span class="brand-mark" aria-hidden="true"></span>KeepHz</span>
+    <div id="connection" class="connection connected" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">On this device</span></div>
+  </header>
+
+  <main class="layout">
+    <h1 class="sr-only">KeepHz</h1>
+    <div class="alerts">
+      <div id="error-banner" class="notice error-notice" role="alert" hidden></div>
+      <section id="thermal-banner" class="notice thermal-banner" role="alert" hidden>
+        <strong id="thermal-title"></strong>
+        <p id="thermal-message"></p>
+        <p>Pick a lower quality, unplug the charger, point a fan at the back, or dim the screen.</p>
+        <p id="thermal-countdown"></p>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="live-title">
+      <h2 id="live-title" class="sr-only">Live panel</h2>
+      <div id="status-banner" class="status-line" role="status" aria-live="polite">
+        <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+        <p><strong id="status-title">Ready</strong> <span id="status-detail"></span></p>
+        <span id="rec-badge" class="rec-badge" hidden><span class="record-dot" aria-hidden="true"></span><span id="rec-timer">00:00</span><span id="rec-size"></span></span>
+      </div>
+      <div class="panel-live">
+        <div class="reading">
+          <div id="hz-indicator" class="hz-indicator unknown">
+            <p class="hz-value"><span id="panel-hz">—</span><span class="hz-unit">Hz</span></p>
+            <p id="hz-label">Waiting for a reading</p>
+          </div>
+          <dl class="session-stats">
+            <div><dt>of this session at 120 Hz</dt><dd id="session-percent">—</dd></div>
+            <div><dt id="session-status">No session yet</dt><dd id="session-duration">00:00</dd></div>
+            <div><dt>hottest so far</dt><dd id="peak-temp">—</dd></div>
+          </dl>
+        </div>
+        <div class="strip">
+          <canvas id="refresh-strip" role="img" aria-label="Panel refresh rate over the last ten minutes"></canvas>
+          <div class="strip-scale"><span>10 min ago</span><span id="strip-summary"></span><span>now</span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="controls" aria-labelledby="controls-title">
+      <h2 id="controls-title" class="sr-only">Capture controls</h2>
+      <div class="actions">
+        <button id="record-button" class="button primary record" type="button"><span class="record-dot" aria-hidden="true"></span>Record</button>
+        <button id="cancel-button" class="button primary" type="button" hidden>Finish recording</button>
+        <p class="engine-status"><span id="engine-dot" class="dot" aria-hidden="true"></span><span id="engine-state" class="health">Not recording</span><span id="control-state"></span></p>
+      </div>
+
+      <fieldset id="capture-settings"><legend class="sr-only">Video settings</legend>
+        <h3>Your video</h3>
+        <p class="hint">These settings only change the saved video. Your game keeps running at its own speed, up to 120 Hz.</p>
+        <p id="video-summary" class="video-summary" role="status"></p>
+
+        <div class="choices" role="radiogroup" aria-label="Quick choice">
+          <label class="choice"><input type="radio" name="preset" value="30:4000000"><span class="choice-body"><strong>Light</strong><span class="density d30" aria-hidden="true"></span><span class="choice-rate">Video at 30 FPS · 4 Mbps</span><span class="choice-note">Smallest files, least heat</span></span></label>
+          <label class="choice"><input type="radio" name="preset" value="60:10000000" checked><span class="choice-body"><strong>Balanced</strong><span class="density d60" aria-hidden="true"></span><span class="choice-rate">Video at 60 FPS · 10 Mbps</span><span class="choice-note">Good for most videos</span></span></label>
+          <label class="choice"><input type="radio" name="preset" value="120:30000000"><span class="choice-body"><strong>Smoothest</strong><span class="density d120" aria-hidden="true"></span><span class="choice-rate">Video at 120 FPS · 30 Mbps</span><span class="choice-note">Slow motion; big files, more heat</span></span></label>
+        </div>
+
+        <p class="label">Video smoothness, frames per second</p>
+        <div class="segmented row"><label><input type="radio" name="fps" value="30"><span>30</span></label><label><input type="radio" name="fps" value="60" checked><span>60</span></label><label><input type="radio" name="fps" value="90"><span>90</span></label><label><input type="radio" name="fps" value="120"><span>120</span></label></div>
+        <p class="label">Video sharpness, resolution</p>
+        <div class="segmented row"><label><input type="radio" name="height" value="720"><span>720p</span></label><label><input type="radio" name="height" value="1080" checked><span>1080p</span></label><label><input type="radio" name="height" value="1440"><span>1440p</span></label><label><input type="radio" name="height" value="0"><span>Native</span></label></div>
+        <label for="bitrate">Picture quality: <output id="bitrate-value"></output></label>
+        <input id="bitrate" type="range" min="1000000" max="100000000" step="1000000" value="10000000">
+        <p class="hint">Higher keeps fast scenes clean and makes bigger files.</p>
+
+        <h3>Sound</h3>
+        <div class="segmented row"><label><input type="radio" name="audio-mode" value="all" checked><span>All audio</span></label><label><input type="radio" name="audio-mode" value="single"><span>One app</span></label><label><input type="radio" name="audio-mode" value="off"><span>Off</span></label></div>
+        <p id="audio-all-hint" class="hint">Games, music and video. Android does not let an app record calls, notification sounds, or apps that forbid it.</p>
+        <div id="audio-single" hidden>
+          <label for="game-package">App package</label>
+          <input id="game-package" type="text" placeholder="com.example.game" spellcheck="false" autocomplete="off">
+          <div class="button-row"><button id="refresh-apps" class="button small" type="button">Choose an app</button><button id="usage-access" class="button small" type="button" hidden>Sort by recently used</button></div>
+          <div id="app-list" class="app-list" hidden></div>
+          <p class="hint">Only this app is heard.</p>
+        </div>
+
+        <details class="advanced"><summary>Advanced</summary>
+          <p class="label">Video format</p>
+          <div class="segmented row"><label><input type="radio" name="codec" value="hevc" checked><span>H.265, smaller</span></label><label><input type="radio" name="codec" value="avc"><span>H.264, opens anywhere</span></label></div>
+          <p class="label">Start a new file every</p>
+          <div class="segmented row"><label><input type="radio" name="split" value="5" checked><span>5 min</span></label><label><input type="radio" name="split" value="15"><span>15 min</span></label><label><input type="radio" name="split" value="30"><span>30 min</span></label><label><input type="radio" name="split" value="0"><span>Never</span></label></div>
+          <p class="hint">A crash can only damage the file being written.</p>
+          <label for="audio-gain">Volume boost, dB</label><input id="audio-gain" type="number" min="-24" max="24" step="0.5" value="0" inputmode="decimal"><p class="hint">−24 to +24. Raise it only if the recording is quiet.</p>
+        </details>
+      </fieldset>
+
+      <div class="group">
+        <label class="switch"><input id="auto-stop" type="checkbox"><span>Stop by itself when too hot</span></label>
+        <p id="auto-stop-hint" class="hint">Off by default.</p>
+      </div>
+
+      <div class="group">
+        <h3>Recordings folder</h3>
+        <div class="path-row"><code>Movies/KeepHz</code><button id="open-folder" class="button small" type="button">Open folder</button></div>
+        <p id="last-saved" class="last-saved" hidden></p>
+        <p id="space" class="hint"></p>
+      </div>
+    </aside>
+
+    <div class="detail">
+      <section class="charts" aria-label="Last ten minutes">
+        <figure>
+          <figcaption><h2>Frame rate</h2></figcaption>
+          <dl class="legend"><div><dt><i class="key capture-key"></i>Capture</dt><dd id="capture-fps">—</dd></div></dl>
+          <div class="chart-wrap"><canvas id="rate-chart" role="img" aria-label="Capture frame rate over the last ten minutes"></canvas></div>
+        </figure>
+        <figure>
+          <figcaption><h2>Temperature</h2></figcaption>
+          <dl class="legend"><div><dt><i class="key battery-key"></i>Battery</dt><dd id="battery-temp">—</dd></div><div><dt><i class="key limit-key"></i>Limit</dt><dd id="skin-limit" class="limit">—</dd></div></dl>
+          <div class="chart-wrap"><canvas id="heat-chart" role="img" aria-label="Battery temperature over the last ten minutes"></canvas></div>
+        </figure>
+        <p id="chart-tip" class="chart-tip" hidden></p>
+      </section>
+
+      <dl class="readings">
+        <div><dt>Thermal status</dt><dd id="thermal-status">—</dd></div>
+        <div><dt>Battery</dt><dd id="battery-level">—</dd></div>
+        <div><dt>Power</dt><dd id="battery-power">—</dd></div>
+        <div><dt>Video bitrate</dt><dd id="video-mbps">—</dd></div>
+        <div><dt>Audio delay</dt><dd id="audio-lag">—</dd></div>
+        <div><dt>Sound level</dt><dd id="sound-level">—</dd></div>
+      </dl>
+      <p class="hint">Game FPS and CPU, GPU and skin temperature cannot be read by an app: only the PC version shows them.</p>
+      <details class="fine-print"><summary>How these numbers are counted</summary>
+        <p id="session-coverage"></p>
+        <p>The session figure is the time the panel spent at 119 Hz or more, divided by the whole recording. It is always rounded down.</p>
+        <p>"Recording" is shown only while the file is growing and new frames arrive.</p>
+        <button id="export-button" class="button small" type="button" disabled>Export session</button>
+      </details>
+
+      <section class="device" aria-labelledby="device-title">
+        <div class="section-head"><h2 id="device-title">Device check</h2><button id="doctor-button" class="button small" type="button">Run doctor</button></div>
+        <dl class="readings"><div><dt>Model</dt><dd id="device-model">—</dd></div><div><dt>System</dt><dd id="device-magicos">—</dd></div><div><dt>Chip</dt><dd id="device-soc">—</dd></div></dl>
+        <p id="doctor-empty" class="hint">Checks this device and changes nothing.</p>
+        <div id="doctor-results" class="doctor-results" hidden><table><caption class="sr-only">Doctor results</caption><thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead><tbody id="doctor-rows"></tbody></table></div>
+        <details id="doctor-report" hidden><summary>Full doctor report</summary><pre id="doctor-report-text"></pre></details>
+      </section>
+
+      <details class="log"><summary>Activity log</summary><pre id="activity-log" tabindex="0">Ready.</pre></details>
+    </div>
+  </main>
+  <div id="feedback" class="toast" role="status" hidden></div>
+</body>
+</html>

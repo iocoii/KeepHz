@@ -438,4 +438,4 @@ framework/services-magic.jar  bbb7bc3080e6ce14cc6e65ab768891cbf4d2965e6aef2ec3a9
 framework/framework.jar       a2982fb9f3a9b657237cd364d02aacb40bc136bb34c17278415ca88b3700ff3f
 ```
 
-Native claims were checked using the existing `.venv` capstone/pyelftools and `scripts/disasm_sym.py` / `disasm_addr.py`; DEX claims by read-only ZIP/DEX parsing with instruction widths and symbol-reference resolution. No binary contents were copied here beyond short identifying strings and offsets. The capture probe was reviewed against the local DEX API signatures but not compiled or run in this research-only session.
+Native claims were checked using the existing `.venv` capstone/pyelftools and `tools/research/disasm_sym.py` / `disasm_addr.py`; DEX claims by read-only ZIP/DEX parsing with instruction widths and symbol-reference resolution. No binary contents were copied here beyond short identifying strings and offsets. The capture probe was reviewed against the local DEX API signatures but not compiled or run in this research-only session.

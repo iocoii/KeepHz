@@ -4,115 +4,182 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>KeepHz · Capture monitor</title>
+  <title>KeepHz</title>
   <link rel="stylesheet" href="/style.css">
   <script src="/chart.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
-<body>
-  <div class="shell">
-    <header class="page-header">
-      <a class="brand" href="/" aria-label="KeepHz home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Keep<span>Hz</span></a>
-      <span class="header-description">Capture and record the tablet on your PC</span>
-      <div id="connection" class="connection" role="status"><span class="dot"></span><span id="connection-text">Connecting</span></div>
-    </header>
+<body data-view="live">
+  <header class="top">
+    <a class="brand" href="/" aria-label="KeepHz home"><span class="brand-mark" aria-hidden="true"></span>KeepHz</a>
+    <div id="connection" class="connection" role="status"><span class="dot" aria-hidden="true"></span><span id="connection-text">Connecting</span></div>
+  </header>
 
-    <main>
-      <div class="intro"><div><p class="eyebrow">CAPTURE WITHOUT COMPROMISE</p><h1>Your screen. Still at 120 Hz.</h1><p class="intro-copy">Keep an eye on the physical panel while you capture video and audio.</p></div><span class="local-badge">LOCAL WORKSPACE</span></div>
+  <main class="layout">
+    <h1 class="sr-only">KeepHz dashboard</h1>
+
+    <div class="alerts">
       <div id="error-banner" class="notice error-notice" role="alert" hidden></div>
-      <div id="status-banner" class="status-banner" role="status" aria-live="polite">
-        <span id="status-dot" class="status-dot" aria-hidden="true"></span>
-        <div class="status-text"><strong id="status-title">KeepHz is idle</strong><span id="status-detail">No capture, preview or recording is running. Choose a quality and press Start engine.</span></div>
-      </div>
-      <div id="feedback" class="notice" role="status" hidden></div>
-
-      <section id="getting-started" class="card getting-started" aria-labelledby="getting-started-title" hidden>
-        <div class="section-heading"><h2 id="getting-started-title">Getting started</h2><span id="setup-state" class="transport-badge">USB / ADB</span></div>
-        <p id="setup-message" class="setup-message" role="status"></p>
-        <ol><li>On your HONOR device, open <strong>Settings &gt; About device</strong> and tap <strong>Build number</strong> 7 times.</li><li>Open <strong>Settings &gt; System &amp; updates &gt; Developer options</strong>. Enable <strong>USB debugging</strong> and <strong>Allow ADB debugging in charge only mode</strong>.</li><li>Connect a USB cable that supports data, unlock the device, and tap <strong>Allow</strong> on the USB debugging popup.</li></ol>
-        <p class="field-hint">This page checks the connection automatically. Keep just one Android device connected.</p>
+      <section id="thermal-banner" class="notice thermal-banner" role="alert" hidden>
+        <strong id="thermal-title"></strong>
+        <p id="thermal-message"></p>
+        <p>Pick a lower quality, unplug the charger, point a fan at the back, or dim the screen.</p>
+        <p id="thermal-countdown"></p>
       </section>
-      <section id="thermal-banner" class="notice thermal-banner" role="alert" hidden><strong id="thermal-title"></strong><p id="thermal-message"></p><p>Choose a lower capture FPS and bitrate, unplug the charger, use a fan, and lower the screen brightness.</p><p id="thermal-countdown" class="field-hint"></p></section>
+    </div>
 
-      <div class="workspace">
-        <section class="card live-card" aria-labelledby="live-title">
-          <div class="section-heading"><h2 id="live-title">Live panel</h2><span id="sample-age" class="subtle">Waiting for telemetry</span></div>
-          <div class="live-summary">
-            <div id="hz-indicator" class="hz-indicator unknown"><div class="hz-value"><span id="panel-hz">—</span><span class="hz-unit">Hz</span></div><p id="hz-label">Physical display refresh rate</p></div>
-            <dl class="live-vitals"><div><dt>Skin</dt><dd id="skin-temp">—</dd></div><div><dt>Battery</dt><dd id="battery-temp">—</dd></div><div><dt>Thermal status</dt><dd id="thermal-status">Unknown</dd></div></dl>
-          </div>
-          <dl class="telemetry-tiles">
-            <div><dt>Game FPS</dt><dd id="game-fps">Unknown</dd></div><div><dt>Capture FPS</dt><dd id="capture-fps">Unknown</dd></div><div><dt>Worst game frame</dt><dd id="worst-frame">—</dd></div>
-            <div><dt>CPU temperature</dt><dd id="cpu-temp">—</dd></div><div><dt>GPU temperature</dt><dd id="gpu-temp">—</dd></div><div><dt>Battery level</dt><dd id="battery-level">—</dd></div>
-            <div><dt>Video bitrate</dt><dd id="video-mbps">—</dd></div><div><dt>Audio delay</dt><dd id="audio-lag">—</dd></div><div><dt>Battery power / current</dt><dd id="battery-power">—</dd></div>
-          </dl>
-          <p class="field-hint encoder-note">A still screen produces fewer encoded frames. Lower capture FPS while the picture is still is normal. Unknown game FPS means a game layer or frame timing is unavailable.</p>
-          <div class="chart-top"><span>Last 10 minutes</span><div class="chart-legend"><span><i class="line-key hz-key"></i>Panel Hz</span><span><i class="line-key game-key"></i>Game FPS</span><span><i class="line-key capture-key"></i>Capture FPS</span><span><i class="line-key skin-key"></i>Skin °C</span><span><i class="line-key battery-key"></i>Battery °C</span><span><i class="line-key cpu-key"></i>CPU °C</span><span><i class="line-key gpu-key"></i>GPU °C</span></div></div>
-          <div class="chart-axes" aria-hidden="true"><span>Hz / FPS</span><span>Temperature °C</span></div>
-          <div class="chart-wrap"><canvas id="history-chart" role="img" aria-label="Live chart over ten minutes. Left axis: panel Hz, game FPS and capture FPS. Right axis: skin, battery, CPU and GPU temperatures in degrees Celsius"></canvas><p id="chart-empty">Telemetry will appear when a device is connected.</p></div>
-          <div class="live-footer"><span>Foreground <strong id="foreground">—</strong></span><span>Clients <strong id="clients">—</strong></span></div>
-        </section>
-
-        <section class="card controls-card" aria-labelledby="controls-title">
-          <div class="section-heading"><h2 id="controls-title">Capture controls</h2><span class="transport-badge">USB / ADB</span></div>
-          <div class="engine-status"><span id="engine-dot" class="dot"></span><strong id="engine-state">Engine unknown</strong><span id="rec-badge" class="rec-badge" hidden><span class="record-dot" aria-hidden="true"></span>REC <span id="rec-timer">00:00</span><span id="rec-size" class="subtle"></span></span><span id="control-state" class="subtle">Idle</span></div>
-          <fieldset id="capture-settings"><legend class="sr-only">Capture settings</legend>
-            <p class="field-label">Capture quality</p>
-            <div class="preset-grid" role="radiogroup" aria-label="Capture quality">
-              <label class="preset-card"><input type="radio" name="preset" value="30:4000000"><span class="preset-body"><strong>Cool</strong><span class="preset-rate">30 FPS · 4 Mbps</span><span class="preset-note">Long sessions, lowest heat</span></span></label>
-              <label class="preset-card recommended"><input type="radio" name="preset" value="60:10000000" checked><span class="preset-body"><strong>Balanced <em>Recommended</em></strong><span class="preset-rate">60 FPS · 10 Mbps</span><span class="preset-note">Smooth capture, balanced heat</span></span></label>
-              <label class="preset-card"><input type="radio" name="preset" value="120:30000000"><span class="preset-body"><strong>Max</strong><span class="preset-rate">120 FPS · 30 Mbps</span><span class="preset-note">Short clips, high heat</span></span></label>
-            </div>
-            <p class="field-label audio-heading">Audio source &amp; app target</p>
-            <div class="segmented" role="radiogroup" aria-label="Audio source">
-              <label><input type="radio" name="audio-mode" value="all" checked><span>All device audio</span></label>
-              <label><input type="radio" name="audio-mode" value="single"><span>Single app (isolated audio)</span></label>
-            </div>
-            <p id="audio-all-hint" class="field-hint">Captures every app's playback on the device — games, media and notifications. No package needed.</p>
-            <div id="audio-single" hidden>
-              <button id="use-foreground" class="button small foreground-button" type="button" disabled>Use app currently open on device</button>
-              <p id="foreground-badge" class="app-badge" hidden></p>
-              <button id="refresh-apps" class="button small" type="button">Show recent and running apps</button>
-              <div id="app-list" class="app-list" hidden></div>
-              <label for="game-package" class="field-label game-label">App package</label><input id="game-package" type="text" value="" placeholder="com.example.game" spellcheck="false" autocomplete="off" aria-describedby="game-hint">
-              <p id="game-hint" class="field-hint">Only this app's playback is captured, and the 120 Hz game grants target this package. Pick the app open on the device, choose from the list, or type its Android package name.</p>
-            </div>
-            <details class="advanced-settings"><summary>Advanced</summary><p class="field-label">Capture frame rate <span class="subtle">FPS</span></p><div class="fps-options"><label><input type="radio" name="fps" value="30"><span>30</span></label><label><input type="radio" name="fps" value="60" checked><span>60</span></label><label><input type="radio" name="fps" value="120"><span>120</span></label></div><label for="bitrate" class="field-label bitrate-label">Video bitrate <span class="subtle">bits / second</span></label><input id="bitrate" type="number" min="1000000" max="100000000" step="1000000" value="10000000" inputmode="numeric" aria-describedby="bitrate-hint"><p id="bitrate-hint" class="field-hint">1–100 Mbps · HEVC video + AAC audio</p><label for="audio-gain" class="field-label bitrate-label">Audio gain <span class="subtle">dB</span></label><input id="audio-gain" type="number" min="-24" max="24" step="0.5" value="0" inputmode="decimal" aria-describedby="audio-gain-hint"><p id="audio-gain-hint" class="field-hint">−24 to +24 dB. The playback tap is post-volume; raise it only if the stream is quiet.</p></details>
-          </fieldset>
-          <div class="recordings-row"><div><span class="field-label">Recordings folder</span><code id="recordings-path">—</code></div><button id="open-folder" class="button small" type="button">Open folder</button></div>
-          <p class="field-hint recordings-help">Record saves <code>keephz_&lt;date&gt;_&lt;time&gt;_&lt;fps&gt;fps.mp4</code> in this folder. Start the engine first; then press Record. Recording also needs FFmpeg on this PC.</p>
-          <p id="last-saved" class="field-hint last-saved" hidden></p>
-          <div class="thermal-option"><label><input id="auto-stop" type="checkbox"> <span>Stop capture automatically at critical temperature</span></label><p id="auto-stop-hint" class="field-hint">Off by default. Stops capture after 20 consecutive seconds at Severe thermal status or critical skin temperature.</p></div>
-          <div class="action-grid"><button id="start-button" class="button primary" data-action="start" disabled>Start engine</button><button id="stop-button" class="button stop" data-action="stop" disabled>Stop engine</button><button id="preview-button" class="button" data-action="preview" disabled>Preview</button><button id="record-button" class="button" data-action="record" disabled><span class="record-dot" aria-hidden="true"></span>Record</button></div>
-          <button id="cancel-button" class="button finish-button" data-action="cancel" hidden>Finish current task</button>
-          <p class="control-help">Capture FPS and panel Hz are separate. The large live value always reports the physical display.</p>
-        </section>
-
-        <section class="card session-card" aria-labelledby="session-title">
-          <div class="section-heading"><h2 id="session-title">Capture session</h2><span id="session-status" class="subtle">No session yet</span></div>
-          <div class="session-stats"><div class="session-primary"><span id="session-percent" class="stat-value">—</span><span class="stat-label">of total capture time at ≥119 Hz</span></div><div><span id="session-duration" class="stat-value">00:00</span><span class="stat-label">Session duration</span></div><div><span id="peak-temp" class="stat-value">—</span><span class="stat-label">Peak temperature</span></div></div>
-          <div class="session-footer"><p id="session-coverage">Measured 0.0 s · At ≥119 Hz 0.0 s · Unknown 0.0 s</p><button id="export-button" class="button small" disabled>Export session</button></div><p class="session-note">Rate = time at ≥119 Hz ÷ total capture time. Unknown intervals remain in the denominator and are reported separately. Percentages are truncated to 3 decimals.</p>
-        </section>
-
-        <section class="card device-card" aria-labelledby="device-title">
-          <div class="section-heading"><h2 id="device-title">Device</h2><span id="device-status" class="subtle">Not connected</span></div>
-          <p id="device-last-seen" class="field-hint device-last-seen" hidden></p><dl id="device-details" class="device-details"><div><dt>Model</dt><dd id="device-model">—</dd></div><div><dt>MagicOS</dt><dd id="device-magicos">—</dd></div><div><dt>SoC</dt><dd id="device-soc">—</dd></div></dl>
-          <div class="doctor-heading"><span class="field-label">Readiness check</span><button id="doctor-button" class="button small" data-action="doctor" disabled>Run doctor</button></div><p id="doctor-empty" class="field-hint">Check device support with read-only diagnostics.</p><p id="compatibility-verdict" class="compatibility-verdict" role="status" hidden></p><p class="field-hint">Full benchmark: HONOR MagicPad 2 · Snapdragon 8s Gen 3 (SM8635) · MagicOS 10. HONOR 200 Pro (SM8635, MagicOS 11): quick smoke test confirmed; full soak and frame-ID benchmark pending.</p><div id="doctor-results" class="doctor-results" hidden><table><caption class="sr-only">Doctor readiness verdicts</caption><thead><tr><th>Check</th><th>Verdict</th><th>Details</th></tr></thead><tbody id="doctor-rows"></tbody></table></div><details id="doctor-report" hidden><summary>Full doctor report</summary><pre id="doctor-report-text"></pre></details>
-        </section>
-
-        <section class="card screen-card" aria-labelledby="screen-title">
-          <div class="section-heading"><h2 id="screen-title">Tablet screen</h2><span id="screen-status" class="subtle">Off</span></div>
-          <p class="field-hint screen-help">Shows the screen of the device in this browser. It reads the stream the engine already sends to the PC, so it does not start another capture on the tablet. Requires the engine running and FFmpeg on this PC.</p>
-          <div class="screen-stage"><img id="screen-image" alt="Live view of the tablet screen" hidden><p id="screen-empty">Turn on the screen view to see the tablet here.</p></div>
-          <div class="screen-actions"><button id="screen-button" class="button small" type="button" disabled>Show tablet screen</button><span id="screen-note" class="field-hint"></span></div>
-        </section>
-
-        <section class="card log-card" aria-labelledby="log-title"><div class="section-heading"><h2 id="log-title">Activity log</h2><span id="log-status" class="subtle">Command output</span></div><pre id="activity-log" tabindex="0" aria-label="Command output log">Ready. Connect an authorized device over USB to begin.</pre></section>
-
-        <section class="card help-card" aria-labelledby="help-title"><div class="section-heading"><h2 id="help-title">Connect to OBS</h2><span class="subtle">Video + audio</span></div><ol><li>Add a <strong>Media Source</strong> in OBS.</li><li>Uncheck <strong>Local File</strong>.</li><li>Set Input to the address below and Input Format to <code>mpegts</code>.</li></ol><div class="obs-address"><code>tcp://127.0.0.1:12347?listen=0</code><button id="copy-obs" class="copy-button" aria-label="Copy OBS input address">Copy</button></div><p class="field-hint">Start the engine first. Enable hardware decoding in OBS when available.</p></section>
+    <!-- The panel: black in both themes, because it stands for the device's own screen. -->
+    <section class="panel" aria-labelledby="live-title">
+      <h2 id="live-title" class="sr-only">Live panel</h2>
+      <div id="status-banner" class="status-line" role="status" aria-live="polite">
+        <span id="status-dot" class="status-dot" aria-hidden="true"></span>
+        <p><strong id="status-title">Connecting</strong> <span id="status-detail"></span></p>
+        <span id="rec-badge" class="rec-badge" hidden><span class="record-dot" aria-hidden="true"></span><span id="rec-timer">00:00</span><span id="rec-size"></span></span>
       </div>
-    </main>
-    <footer class="page-footer"><span>KeepHz <span class="footer-divider">/</span> Local device workspace</span><span>Panel telemetry is separate from encoded video FPS.</span></footer>
-  </div>
+
+      <div class="panel-live">
+        <div class="reading">
+          <div id="hz-indicator" class="hz-indicator unknown">
+            <p class="hz-value"><span id="panel-hz">—</span><span class="hz-unit">Hz</span></p>
+            <p id="hz-label">Waiting for a reading</p>
+          </div>
+          <dl class="session-stats">
+            <div><dt>of this session at 120 Hz</dt><dd id="session-percent">—</dd></div>
+            <div><dt id="session-status">No session yet</dt><dd id="session-duration">00:00</dd></div>
+            <div><dt>hottest so far</dt><dd id="peak-temp">—</dd></div>
+          </dl>
+        </div>
+        <div class="strip">
+          <canvas id="refresh-strip" role="img" aria-label="Panel refresh rate over the last ten minutes"></canvas>
+          <div class="strip-scale"><span>10 min ago</span><span id="strip-summary"></span><span id="sample-age">now</span></div>
+        </div>
+      </div>
+
+      <section id="getting-started" class="getting-started" aria-labelledby="getting-started-title" hidden>
+        <h2 id="getting-started-title">Connect your HONOR</h2>
+        <p id="setup-message" class="setup-message" role="status"></p>
+        <ol>
+          <li><span>Open <strong>Settings &gt; About device</strong> and tap <strong>Build number</strong> 7 times.</span></li>
+          <li><span>Open <strong>Settings &gt; System &amp; updates &gt; Developer options</strong>. Turn on <strong>USB debugging</strong> and <strong>Allow ADB debugging in charge only mode</strong>.</span></li>
+          <li><span>Plug in a USB data cable, unlock the device and tap <strong>Allow</strong>.</span></li>
+        </ol>
+        <p id="setup-state" class="setup-state">Looking for a device</p>
+      </section>
+    </section>
+
+    <aside class="controls" aria-labelledby="controls-title">
+      <h2 id="controls-title" class="sr-only">Capture controls</h2>
+      <div class="actions">
+        <button id="start-button" class="button primary" data-action="start" disabled>Start engine</button>
+        <button id="record-button" class="button primary record" data-action="record" disabled hidden><span class="record-dot" aria-hidden="true"></span>Record</button>
+        <button id="cancel-button" class="button primary" data-action="cancel" hidden>Finish current task</button>
+        <button id="preview-button" class="button" data-action="preview" disabled>Preview</button>
+        <button id="stop-button" class="button" data-action="stop" disabled>Stop engine</button>
+        <p class="engine-status"><span id="engine-dot" class="dot" aria-hidden="true"></span><span id="engine-state">Engine unknown</span><span id="control-state">Idle</span></p>
+      </div>
+
+      <fieldset id="capture-settings"><legend class="sr-only">Capture settings</legend>
+        <h3>Capture quality</h3>
+        <div class="choices" role="radiogroup" aria-label="Capture quality">
+          <label class="choice"><input type="radio" name="preset" value="30:4000000"><span class="choice-body"><strong>Cool</strong><span class="density d30" aria-hidden="true"></span><span class="choice-rate">30 FPS · 4 Mbps</span><span class="choice-note">Long sessions, lowest heat</span></span></label>
+          <label class="choice"><input type="radio" name="preset" value="60:10000000" checked><span class="choice-body"><strong>Balanced</strong><span class="density d60" aria-hidden="true"></span><span class="choice-rate">60 FPS · 10 Mbps</span><span class="choice-note">Recommended for most games</span></span></label>
+          <label class="choice"><input type="radio" name="preset" value="120:30000000"><span class="choice-body"><strong>Max</strong><span class="density d120" aria-hidden="true"></span><span class="choice-rate">120 FPS · 30 Mbps</span><span class="choice-note">Short clips, high heat</span></span></label>
+        </div>
+
+        <h3>Sound</h3>
+        <div class="segmented" role="radiogroup" aria-label="Sound">
+          <label><input type="radio" name="audio-mode" value="all" checked><span>All device audio</span></label>
+          <label><input type="radio" name="audio-mode" value="single"><span>Single app (isolated audio)</span></label>
+        </div>
+        <p id="audio-all-hint" class="hint">Everything the device plays: games, music and notifications.</p>
+        <div id="audio-single" hidden>
+          <label for="game-package">App package</label>
+          <input id="game-package" type="text" value="" placeholder="com.example.game" spellcheck="false" autocomplete="off" aria-describedby="game-hint">
+          <p id="foreground-badge" class="hint" hidden></p>
+          <div class="button-row"><button id="use-foreground" class="button small" type="button" disabled>Use app currently open on device</button><button id="refresh-apps" class="button small" type="button">Show recent apps</button></div>
+          <div id="app-list" class="app-list" hidden></div>
+          <p id="game-hint" class="hint">Only this app is heard, and the 120 Hz grant goes to it.</p>
+        </div>
+
+        <details class="advanced"><summary>Advanced</summary>
+          <p class="label">Capture frame rate</p>
+          <div class="segmented three"><label><input type="radio" name="fps" value="30"><span>30</span></label><label><input type="radio" name="fps" value="60" checked><span>60</span></label><label><input type="radio" name="fps" value="120"><span>120</span></label></div>
+          <label for="bitrate">Video bitrate, bits per second</label><input id="bitrate" type="number" min="1000000" max="100000000" step="1000000" value="10000000" inputmode="numeric" aria-describedby="bitrate-hint"><p id="bitrate-hint" class="hint">1 to 100 Mbps. HEVC video, AAC audio.</p>
+          <label for="audio-gain">Audio gain, dB</label><input id="audio-gain" type="number" min="-24" max="24" step="0.5" value="0" inputmode="decimal" aria-describedby="audio-gain-hint"><p id="audio-gain-hint" class="hint">−24 to +24. Raise it only if the stream is quiet.</p>
+        </details>
+      </fieldset>
+
+      <div class="group">
+        <label class="switch"><input id="auto-stop" type="checkbox"><span>Stop by itself when too hot</span></label>
+        <p id="auto-stop-hint" class="hint">Off by default.</p>
+      </div>
+
+      <div class="group">
+        <h3>Recordings folder</h3>
+        <div class="path-row"><code id="recordings-path">—</code><button id="open-folder" class="button small" type="button">Open folder</button></div>
+        <p id="last-saved" class="last-saved" hidden></p>
+        <p class="hint">Start the engine first, then press Record. Files are named <code>keephz_&lt;date&gt;_&lt;time&gt;_&lt;fps&gt;fps.mp4</code>.</p>
+      </div>
+
+      <div class="group">
+        <h3>OBS address</h3>
+        <div class="path-row"><code>tcp://127.0.0.1:12347?listen=0</code><button id="copy-obs" class="button small" type="button" aria-label="Copy OBS input address">Copy</button></div>
+        <details><summary>How to add it</summary><ol class="steps"><li>In OBS, add a <strong>Media Source</strong>.</li><li>Untick <strong>Local File</strong>.</li><li>Paste the address in Input and type <code>mpegts</code> in Input Format.</li><li>Turn on hardware decoding if OBS offers it.</li></ol></details>
+      </div>
+    </aside>
+
+    <div class="detail">
+      <section class="charts" aria-label="Last ten minutes">
+        <figure>
+          <figcaption><h2>Frame rate</h2></figcaption>
+          <dl class="legend"><div><dt><i class="key game-key"></i>Game</dt><dd id="game-fps">—</dd></div><div><dt><i class="key capture-key"></i>Capture</dt><dd id="capture-fps">—</dd></div></dl>
+          <div class="chart-wrap"><canvas id="rate-chart" role="img" aria-label="Game and capture frame rate over the last ten minutes"></canvas></div>
+        </figure>
+        <figure>
+          <figcaption><h2>Temperature</h2></figcaption>
+          <dl class="legend"><div><dt><i class="key skin-key"></i>Skin</dt><dd id="skin-temp">—</dd></div><div><dt><i class="key battery-key"></i>Battery</dt><dd id="battery-temp">—</dd></div><div><dt><i class="key cpu-key"></i>CPU</dt><dd id="cpu-temp">—</dd></div><div><dt><i class="key gpu-key"></i>GPU</dt><dd id="gpu-temp">—</dd></div><div><dt><i class="key limit-key"></i>Skin limit</dt><dd id="skin-limit" class="limit">—</dd></div></dl>
+          <div class="chart-wrap"><canvas id="heat-chart" role="img" aria-label="Skin, battery, CPU and GPU temperature over the last ten minutes, in degrees Celsius"></canvas></div>
+        </figure>
+        <p id="chart-tip" class="chart-tip" hidden></p>
+      </section>
+
+      <dl class="readings">
+        <div><dt>Thermal status</dt><dd id="thermal-status">—</dd></div>
+        <div><dt>Battery</dt><dd id="battery-level">—</dd></div>
+        <div><dt>Power</dt><dd id="battery-power">—</dd></div>
+        <div><dt>Worst game frame</dt><dd id="worst-frame">—</dd></div>
+        <div><dt>Video bitrate</dt><dd id="video-mbps">—</dd></div>
+        <div><dt>Audio delay</dt><dd id="audio-lag">—</dd></div>
+        <div><dt>Viewers connected</dt><dd id="clients">—</dd></div>
+        <div class="wide"><dt>App on screen</dt><dd id="foreground">—</dd></div>
+      </dl>
+      <details class="fine-print"><summary>How these numbers are counted</summary>
+        <p id="session-coverage">Measured 0.0 s · At ≥119 Hz 0.0 s · Unknown 0.0 s</p>
+        <p>The session figure is the time the panel spent at 119 Hz or more, divided by the whole capture. Moments without a reading count against it. It is always rounded down.</p>
+        <p>The big number is the panel, not the video. A still picture makes the encoder send fewer frames, so a low capture rate on a still screen is normal.</p>
+        <button id="export-button" class="button small" disabled>Export session</button>
+      </details>
+
+      <section class="screen" aria-labelledby="screen-title">
+        <div class="section-head"><h2 id="screen-title">Tablet screen</h2><span id="screen-status" class="quiet">Off</span><button id="screen-button" class="button small" type="button" disabled>Show tablet screen</button></div>
+        <div id="screen-stage" class="screen-stage" hidden><img id="screen-image" alt="Live view of the tablet screen" hidden><p id="screen-empty">Turn on the screen view to see the tablet here.</p></div>
+        <p class="hint"><span id="screen-note"></span> It reads the stream already on this PC, so it does not start another capture on the tablet.</p>
+      </section>
+
+      <section class="device" aria-labelledby="device-title">
+        <div class="section-head"><h2 id="device-title">Device check</h2><span id="device-status" class="quiet">Not connected</span><button id="doctor-button" class="button small" data-action="doctor" disabled>Run doctor</button></div>
+        <p id="device-last-seen" class="quiet" hidden></p>
+        <dl id="device-details" class="readings"><div><dt>Model</dt><dd id="device-model">—</dd></div><div><dt>MagicOS</dt><dd id="device-magicos">—</dd></div><div><dt>Chip</dt><dd id="device-soc">—</dd></div></dl>
+        <p id="compatibility-verdict" class="compatibility-verdict" role="status" hidden></p>
+        <p id="doctor-empty" class="hint">Doctor checks your firmware in about a minute and changes nothing.</p>
+        <div id="doctor-results" class="doctor-results" hidden><table><caption class="sr-only">Doctor results</caption><thead><tr><th>Check</th><th>Result</th><th>Details</th></tr></thead><tbody id="doctor-rows"></tbody></table></div>
+        <details id="doctor-report" hidden><summary>Full doctor report</summary><pre id="doctor-report-text"></pre></details>
+        <p class="hint">Tested so far: HONOR MagicPad 2 with MagicOS 10 (full benchmark) and HONOR 200 Pro with MagicOS 11 (quick smoke test).</p>
+      </section>
+
+      <details class="log" id="log-details"><summary>Activity log <span id="log-status" class="quiet">Command output</span></summary><pre id="activity-log" tabindex="0" aria-label="Command output log">Ready. Connect an authorized device over USB to begin.</pre></details>
+    </div>
+  </main>
+  <div id="feedback" class="toast" role="status" hidden></div>
 </body>
 </html>

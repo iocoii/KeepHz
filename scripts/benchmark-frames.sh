@@ -83,6 +83,12 @@ preflight() {
 }
 
 open_pattern() {
+    # KEEPHZ_PATTERN_APP=<component>: native frame-ID source, for devices that cap the browser.
+    if [ -n "${KEEPHZ_PATTERN_APP:-}" ]; then
+        "$ADB" shell am start -n "$KEEPHZ_PATTERN_APP" --ei hz "$FPS" >/dev/null
+        sleep 4
+        return
+    fi
     python3 -m http.server "$HTTP_PORT" --bind 127.0.0.1 --directory "$REPO_ROOT/benchmark" \
         >/dev/null 2>&1 &
     HTTP_PID=$!
@@ -126,12 +132,20 @@ run_arm() {
     foreground > "$dir/foreground.txt"
 
     # 2 s of lead-in lets the encoder settle, then exactly --seconds of measurement.
-    ffmpeg -nostdin -v error -y -f mpegts -i "tcp://127.0.0.1:12347?listen=0" \
+    ffmpeg -nostdin -v error -y -f mpegts -i "tcp://127.0.0.1:${OBS_PORT:-12347}?listen=0" \
         -t "$((SECONDS_TO_RECORD + 2))" -map 0:v:0 -c copy "$dir/clip.mkv" || true
     panel_dump > "$dir/panel_after.txt"
     "$ADB" shell "tail -c 200000 /data/local/tmp/keephz.log" > "$dir/engine.log" 2>/dev/null || true
 
-    python3 "$REPO_ROOT/tools/frame_ids.py" "$dir/clip.mkv" --target "$FPS" > "$dir/frame_ids.json" || true
+    # A display whose aspect differs from the capture leaves black pillars; the analyser reads
+    # cells as fractions of the picture, so cut them off (the pattern background is grey, not black).
+    local crop
+    crop=$(ffmpeg -nostdin -hide_banner -ss 1 -i "$dir/clip.mkv" -frames:v 30 \
+        -vf cropdetect=limit=30:round=2:skip=0 -f null - 2>&1 | grep -o 'crop=[0-9:]*' | tail -1 || true)
+    crop="${crop#crop=}"
+    # shellcheck disable=SC2086
+    python3 "$REPO_ROOT/tools/frame_ids.py" "$dir/clip.mkv" --target "$FPS" \
+        ${crop:+--crop $(awk -F: '{print $3, $4, $1, $2}' <<<"$crop")} > "$dir/frame_ids.json" || true
     PYTHONPATH="$REPO_ROOT/tools" python3 - "$dir" "$arm" "$FPS" <<'PY'
 import json, pathlib, re, subprocess, sys
 folder, arm, fps = pathlib.Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
