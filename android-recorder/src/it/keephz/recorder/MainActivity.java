@@ -27,6 +27,7 @@ import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.*;
@@ -41,6 +42,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         Monitor.get(this);
+        if (b == null) new Thread(() -> RecorderService.clearUnfinished(getApplicationContext()), "keephz-tidy").start();
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.getSettings().setJavaScriptEnabled(true);
@@ -79,9 +81,14 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
-        if (code != PERMS) return;
+        // Android may have recreated the page while the question was open: the choices are gone, ask again.
+        if (code != PERMS || pending == null) return;
         if (!pending.optBoolean("audio", true) || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) askConsent();
-        else Monitor.log("Audio permission refused: recording not started");
+        else {
+            pending = null;
+            Monitor.log("Audio permission refused: recording not started");
+            Toast.makeText(this, "Not recording: allow audio, or turn Sound off", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void askConsent() {
@@ -92,7 +99,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
-        if (code != CONSENT || result != RESULT_OK) return;
+        if (code != CONSENT || result != RESULT_OK || pending == null) return;
         Intent i = new Intent(this, RecorderService.class).setAction(RecorderService.START)
                 .putExtra("result", result).putExtra("data", data)
                 .putExtra("fps", pending.optInt("fps", 60)).putExtra("bitrate", pending.optInt("bitrate", 10_000_000))
@@ -159,7 +166,7 @@ public class MainActivity extends Activity {
         row(rows, "avc".equals(codec) ? "H.264 encoder" : "H.265 encoder", encodes ? "OK" : "UNKNOWN", w + "×" + h + " at " + fps + " FPS" + (encodes ? "" : " is not declared by any encoder"));
         boolean audio = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
         row(rows, "Audio permission", audio ? "OK" : "MISSING", audio ? "Granted" : "Asked when you press Record");
-        long free = getFilesDir().getUsableSpace();
+        long free = RecorderService.freeSpace(this);
         row(rows, "Free space", free > 2e9 ? "OK" : "MISSING", String.format(Locale.US, "%.1f GB", free / 1e9));
         String chip = Build.VERSION.SDK_INT >= 31 ? Build.SOC_MODEL : Build.HARDWARE;
         row(rows, "Chip", "SM8635".equals(chip) ? "OK" : "UNKNOWN", chip + ("SM8635".equals(chip) ? ", tested" : ", not tested with the app"));

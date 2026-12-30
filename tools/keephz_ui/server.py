@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 import webbrowser
@@ -173,7 +174,7 @@ class ScreenPreview:
             self.stopping = False
             command = [ffmpeg, '-hide_banner', '-loglevel', 'error', '-fflags', 'nobuffer',
                        '-flags', 'low_delay', '-probesize', '5000000', '-analyzeduration', '1000000',
-                       '-f', 'mpegts', '-i', 'tcp://127.0.0.1:12347?listen=0',
+                       '-f', 'mpegts', '-i', f'tcp://127.0.0.1:{os.environ.get("OBS_PORT") or 12347}?listen=0',
                        '-an', '-sn', '-dn', '-vf', 'fps=4,scale=960:-2', '-c:v', 'mjpeg', '-q:v', '5',
                        '-f', 'image2pipe', 'pipe:1']
             options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -362,6 +363,15 @@ class Dashboard:
                     self.sample = sample
                     self.history.append(sample)
                     self.session.update(sample)
+                    self.notify()
+                backoff = min(max(self.interval, backoff * 2), 15)
+            except Exception as exc:
+                # An output nobody has seen before must not freeze the page forever: say it and try again.
+                traceback.print_exc()
+                with self.lock:
+                    if self.error != str(exc):
+                        self.log(f'Could not read the device ({type(exc).__name__}): trying again.')
+                    self.error = str(exc)
                     self.notify()
                 backoff = min(max(self.interval, backoff * 2), 15)
             self.closed.wait(max(0.05, backoff - (time.monotonic() - tick)))

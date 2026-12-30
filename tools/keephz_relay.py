@@ -26,7 +26,7 @@ tablet's bytes are always drained at wire speed into memory.
 
 import argparse
 import collections
-import re
+import ipaddress
 import socket
 import traceback
 import sys
@@ -338,6 +338,9 @@ class Relay:
         # timestamp whenever it is handed to a joining client.
         self.config_payload = None
         self.source_generation = 0
+        self.source_client = None
+        self.source_server = None
+        self.failed = False
         self.resync_pending = False
         self.stop = threading.Event()
 
@@ -397,7 +400,18 @@ class Relay:
     def serve_local(self):
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind(("127.0.0.1", self.args.local_port))
+        try:
+            server.bind(("127.0.0.1", self.args.local_port))
+        except OSError as exc:
+            # Without this port nobody can watch: say why and stop, instead of receiving for no one.
+            ts_error("[!] port %d on this PC is taken (%s). Stop the USB version, run "
+                     "'adb forward --remove tcp:%d', or choose another --local-port."
+                     % (self.args.local_port, exc.strerror, self.args.local_port))
+            server.close()
+            self.failed = True
+            self.stop.set()
+            self.close_sources()
+            return
         server.listen(8)
         log("[+] Local A/V endpoint for OBS/TikTok on 127.0.0.1:%d (mpegts)"
             % self.args.local_port)
@@ -437,11 +451,36 @@ class Relay:
                 continue
             client.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             client.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
+            self.source_client = client
             self.source_generation += 1
             # Blocking read on this thread until the link dies, then re-dial:
             # the engine keeps serving, so a Wi-Fi drop needs no restart.
             self.read_source(client, (host, port), self.source_generation)
             self.stop.wait(0.5)
+
+    def close_sources(self):
+        """Wake up whoever is blocked waiting for the tablet, old link included."""
+        for sock in (self.source_client, self.source_server):
+            if sock is None:
+                continue
+            for call in (lambda s=sock: s.shutdown(socket.SHUT_RDWR), sock.close):
+                try:
+                    call()
+                except OSError:
+                    pass
+
+    def allowed(self, ip):
+        """An exact address, a network such as 192.0.2.0/24, or whole leading numbers such as 192.0.2."""
+        rules = [r.strip() for r in self.args.allow_ip.split(",") if r.strip()]
+        if not rules:
+            return True
+        for rule in rules:
+            if "/" in rule:
+                if ipaddress.ip_address(ip) in ipaddress.ip_network(rule, strict=False):
+                    return True
+            elif ip == rule or ip.startswith(rule.rstrip(".") + "."):
+                return True
+        return False
 
     # ---- inbound wireless source ---------------------------------------
     def accept_sources(self):
@@ -451,21 +490,30 @@ class Relay:
         server.listen(1)
         log("[*] Waiting for the tablet to dial %s:%d ..."
             % (self.args.listen_host or "0.0.0.0", self.args.listen_port))
-        allowed = [p for p in self.args.allow_ip.split(",") if p.strip()]
-        pattern = re.compile("^(" + "|".join(re.escape(p.strip()) for p in allowed) + ")") if allowed else None
+        self.source_server = server
+        if not self.args.allow_ip.strip():
+            log("[!] Any device on this network can connect, and the video is not encrypted. "
+                "Use --allow-ip with the tablet's address on a network you share.")
         while not self.stop.is_set():
             try:
                 client, peer = server.accept()
             except OSError:
                 break
-            if pattern and not pattern.match(peer[0]):
+            if not self.allowed(peer[0]):
                 ts_error("[!] rejected tablet at %s (not in --allow-ip)" % peer[0])
                 client.close()
                 continue
             client.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             client.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
+            # The tablet dialled again: the old link may be half-open and must not add its last packets to the new one.
+            previous, self.source_client = self.source_client, client
             self.source_generation += 1
             generation = self.source_generation
+            if previous is not None:
+                try:
+                    previous.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
             threading.Thread(target=self.read_source, args=(client, peer, generation),
                              name="relay-source", daemon=True).start()
         server.close()
@@ -481,7 +529,7 @@ class Relay:
         try:
             while not self.stop.is_set() and generation == self.source_generation:
                 chunk = client.recv(64 * 1024)
-                if not chunk:
+                if not chunk or generation != self.source_generation:
                     break
                 buffered += chunk
                 if buffered[0] != TS_SYNC_BYTE:
@@ -555,7 +603,8 @@ class Relay:
             recorder.sock = None
             self.add_consumer(recorder)
             log("[*] Recording to %s" % self.args.record)
-        threading.Thread(target=self.report, name="relay-stats", daemon=True).start()
+        if self.args.stats > 0:
+            threading.Thread(target=self.report, name="relay-stats", daemon=True).start()
         threading.Thread(target=self.serve_local, name="relay-local", daemon=True).start()
         if self.args.connect:
             self.dial_sources()
@@ -580,14 +629,20 @@ def main():
                              "(example: --connect 192.0.2.10:12347); no inbound firewall "
                              "rule is needed on this PC, at the cost of knowing the tablet IP")
     parser.add_argument("--allow-ip", default="",
-                        help="comma separated source-IP prefixes to accept "
-                             "(example: 192.0.2. ; empty allows any host)")
+                        help="comma separated addresses to accept: exact, a network or "
+                             "leading numbers (192.0.2.10, 192.0.2.0/24, 192.0.2.; "
+                             "empty allows any host)")
     parser.add_argument("--stats", type=float, default=2.0,
                         help="seconds between stat lines (0 disables)")
     args = parser.parse_args()
 
-    if args.stats <= 0:
-        args.stats = 3600.0
+    try:
+        for rule in args.allow_ip.split(","):
+            if "/" in rule:
+                ipaddress.ip_network(rule.strip(), strict=False)
+    except ValueError as exc:
+        ts_error("[!] --allow-ip: %s" % exc)
+        return 2
     if args.listen_port == args.local_port:
         ts_error("[!] --listen-port and --local-port must differ")
         return 2
@@ -598,7 +653,7 @@ def main():
     except KeyboardInterrupt:
         log("[*] stopping")
         relay.stop.set()
-    return 0
+    return 2 if relay.failed else 0
 
 
 if __name__ == "__main__":

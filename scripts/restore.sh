@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Same device as keephz.sh when more than one is connected.
+adb() { command "${ADB_BIN:-adb}" ${ADB_SERIAL:+-s "$ADB_SERIAL"} "$@"; }
+
 echo "================================================================"
 echo "   HONOR MagicPad 2 — Restore Original Settings & Teardown"
 echo "================================================================"
 
 # 1. Stop any background streaming engine processes
-echo "[*] Stopping local streaming engines and scrcpy..."
+echo "[*] Stopping local streaming engines..."
 if [ -f "logs/stream_server.pid" ]; then
     PID=$(cat logs/stream_server.pid 2>/dev/null || true)
     if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
@@ -14,7 +17,6 @@ if [ -f "logs/stream_server.pid" ]; then
     fi
     rm -f logs/stream_server.pid
 fi
-pkill -9 scrcpy 2>/dev/null || true
 pkill -9 -f "com.honor.bypass.KeepHz" 2>/dev/null || true
 
 # 2. Terminate Android tablet background stream processes

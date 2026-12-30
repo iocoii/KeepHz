@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="it.keephz.recorder"
-    android:versionCode="1" android:versionName="0.1">
+    android:versionCode="2" android:versionName="1.1.0">
   <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
@@ -7,6 +7,8 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
+  <!-- Android asks for this permission to record what the device plays. The microphone is never opened. -->
+  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
   <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
   <application android:label="KeepHz" android:icon="@drawable/icon" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
     <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"

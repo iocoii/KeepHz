@@ -242,7 +242,7 @@ public final class MuxerContractTest {
         byte[] raw = c.drain();
         int firstPid = ((raw[1] & 0x1F) << 8) | (raw[2] & 0xFF);
         int secondPid = raw.length >= 376 ? ((raw[189] & 0x1F) << 8) | (raw[190] & 0xFF) : -1;
-        check("T1 client's first two packets are PAT then PMT", firstPid == PAT_PID && secondPid == 0x0001 || secondPid == 0x1000,
+        check("T1 client's first two packets are PAT then PMT", firstPid == PAT_PID && secondPid == 0x1000,
                 "primo PID=" + firstPid + " secondo PID=" + secondPid);
         check("T1 no video byte before the tables", parse(raw).byPid.getOrDefault(VIDEO_PID, List.of()).size() > 0,
                 "il flusso contiene anche il video");

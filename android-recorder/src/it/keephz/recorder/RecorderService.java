@@ -1,8 +1,12 @@
 package it.keephz.recorder;
 
 import android.app.*;
+import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.*;
@@ -17,9 +21,12 @@ import android.util.Log;
 import android.view.Surface;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.File;
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -36,6 +43,7 @@ public class RecorderService extends Service {
     private static volatile String lastSaved, lastError = "";
 
     private long segmentUs, lastVideoUs, lastAudioUs;
+    private volatile int lostAudio;
     private volatile String name = "";
     private volatile double mbps, audioLagMs;
     private float gain = 1;
@@ -144,8 +152,10 @@ public class RecorderService extends Service {
         f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
         // A still screen must keep producing frames, otherwise "no new frames" would be ambiguous.
         f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000);
-        // A cap equal to the rate drops early frames; a little margin keeps the cadence.
-        f.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, targetFps * 1.04f);
+        // Below the panel rate the cap thins the frames out, and a little margin keeps the cadence. At the panel rate there
+        // is nothing to thin out: a tight cap only drops frames that arrive early (3 % of them, see results/devices).
+        float panel = getSystemService(DisplayManager.class).getDisplay(0).getRefreshRate();
+        f.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, targetFps * (targetFps >= panel - 1 ? 1.25f : 1.04f));
         video = MediaCodec.createEncoderByType(videoType);
         video.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
         surface = video.createInputSurface();
@@ -176,6 +186,19 @@ public class RecorderService extends Service {
         mic.startRecording();
         silentSinceMs = SystemClock.elapsedRealtime();
         audioThread = new Thread(() -> {
+            try { recordAudio(); }
+            catch (Exception e) {
+                // While closing, the recorder is stopped under this thread on purpose.
+                if (!running) return;
+                Log.e(TAG, "audio failed", e);
+                running = false;
+                main.post(() -> finish("Audio error: " + e.getMessage()));
+            }
+        }, "keephz-audio");
+        audioThread.start();
+    }
+
+    private void recordAudio() {
             byte[] pcm = new byte[4096];
             long nextUs = 0;
             while (running) {
@@ -197,8 +220,14 @@ public class RecorderService extends Service {
                 // Sample-counted clock, re-anchored to the monotonic clock (the one video uses) if it drifts.
                 long durationUs = n / 4 * 1_000_000L / 48000, nowUs = System.nanoTime() / 1000 - durationUs;
                 if (nextUs == 0 || Math.abs(nowUs - nextUs) > 100_000) nextUs = Math.max(nowUs, nextUs);
+                // Under load the encoder can be late: empty its output and try again before giving a block up.
                 int in = audioCodec.dequeueInputBuffer(20_000);
-                if (in >= 0) {
+                for (int k = 0; in < 0 && running && k < 5; k++) {
+                    drainOnce(audioCodec, false, new MediaCodec.BufferInfo(), 0);
+                    in = audioCodec.dequeueInputBuffer(20_000);
+                }
+                if (in < 0) lostAudio++;
+                else {
                     ByteBuffer b = audioCodec.getInputBuffer(in);
                     b.clear();
                     b.put(pcm, 0, n);
@@ -207,8 +236,6 @@ public class RecorderService extends Service {
                 nextUs += durationUs;
                 drainOnce(audioCodec, false, new MediaCodec.BufferInfo(), 0);
             }
-        }, "keephz-audio");
-        audioThread.start();
     }
 
     private void drain(MediaCodec codec, boolean isVideo) {
@@ -300,6 +327,41 @@ public class RecorderService extends Service {
         }
     }
 
+    /** Free space where the videos go, which on some devices is not the partition of the app. */
+    static long freeSpace(Context c) {
+        File shared = c.getExternalFilesDir(null);
+        long free = shared == null ? 0 : shared.getUsableSpace();
+        return free > 0 ? free : c.getFilesDir().getUsableSpace();
+    }
+
+    /**
+     * If Android kills the app while it records, the MP4 has no index and no player opens it, but the file stays there,
+     * hidden and still taking space. Only this app's unfinished files in Movies/KeepHz are touched, never while recording.
+     */
+    static void clearUnfinished(Context c) {
+        if (live != null) return;
+        Uri all = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
+        String where = MediaStore.Video.Media.IS_PENDING + "=1 AND " + MediaStore.Video.Media.RELATIVE_PATH + "=? AND "
+                + MediaStore.Video.Media.OWNER_PACKAGE_NAME + "=?";
+        String[] mine = {"Movies/KeepHz/", c.getPackageName()};
+        List<Uri> found = new ArrayList<>();
+        try {
+            Cursor q;
+            String[] id = {MediaStore.Video.Media._ID};
+            if (Build.VERSION.SDK_INT >= 30) {
+                Bundle b = new Bundle();
+                b.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, where);
+                b.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, mine);
+                b.putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE);
+                q = c.getContentResolver().query(all, id, b, null);
+            } else q = c.getContentResolver().query(MediaStore.setIncludePending(all), id, where, mine, null);
+            if (q == null) return;
+            try (Cursor rows = q) { while (rows.moveToNext()) found.add(ContentUris.withAppendedId(all, rows.getLong(0))); }
+            for (Uri u : found) if (live == null) c.getContentResolver().delete(u, null, null);
+        } catch (Exception e) { Log.w(TAG, "unfinished files not checked", e); return; }
+        if (!found.isEmpty()) Monitor.log("Android closed KeepHz during a recording: " + found.size() + " unfinished file(s) could not be saved");
+    }
+
     private synchronized long size() {
         if (file == null) return 0;
         try { return Os.fstat(file.getFileDescriptor()).st_size; } catch (Exception e) { return 0; }
@@ -320,7 +382,7 @@ public class RecorderService extends Service {
             lastFrames = frames; lastSize = size; lastTick = now;
 
             String was = health;
-            if (getFilesDir().getUsableSpace() < 500L * 1024 * 1024) {
+            if (freeSpace(RecorderService.this) < 500L * 1024 * 1024) {
                 finish("Storage almost full: the recording was closed");
                 return;
             }
@@ -344,6 +406,8 @@ public class RecorderService extends Service {
         boolean was = running;
         running = false;
         if (main != null) main.removeCallbacks(watch);
+        // Stopping the source first wakes the audio thread up: nothing may still use a codec when it is released below.
+        try { if (mic != null) mic.stop(); } catch (Exception ignored) { }
         join(videoThread); join(audioThread);
         int parts; long bytes, frames;
         synchronized (this) {
@@ -353,10 +417,11 @@ public class RecorderService extends Service {
         try { if (display != null) display.release(); } catch (Exception ignored) { }
         try { if (projection != null) projection.stop(); } catch (Exception ignored) { }
         try { if (video != null) { video.stop(); video.release(); } } catch (Exception ignored) { }
-        try { if (mic != null) { mic.stop(); mic.release(); } } catch (Exception ignored) { }
+        try { if (mic != null) mic.release(); } catch (Exception ignored) { }
         try { if (audioCodec != null) { audioCodec.stop(); audioCodec.release(); } } catch (Exception ignored) { }
         if (surface != null) surface.release();
         if (was && frames == 0 && error.isEmpty()) error = "Nothing was saved";
+        if (lostAudio > 0) Monitor.log("Audio: " + lostAudio + " short gap(s), the device was too busy");
         if (was) Monitor.log(String.format(Locale.US, "Recording finished: %d file(s), %.0f MB", parts, bytes / 1e6));
         if (!error.isEmpty()) { lastError = error; Monitor.log(error); alert("Recording stopped", error); }
         Monitor.get(this).sessionEnd();

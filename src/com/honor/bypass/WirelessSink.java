@@ -173,8 +173,8 @@ public class WirelessSink extends OutputStream implements AutoCloseable {
         long backoffMs = 500;
         while (!closed) {
             connectAttempts++;
+            Socket candidate = new Socket();
             try {
-                Socket candidate = new Socket();
                 candidate.setTcpNoDelay(true);
                 candidate.setKeepAlive(true);
                 candidate.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
@@ -194,6 +194,7 @@ public class WirelessSink extends OutputStream implements AutoCloseable {
                 sampleNanos = System.nanoTime();
                 return true;
             } catch (IOException e) {
+                try { candidate.close(); } catch (IOException ignored) { }
                 try {
                     Thread.sleep(backoffMs);
                 } catch (InterruptedException ignored) {
