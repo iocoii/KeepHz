@@ -6,7 +6,7 @@ L'obiettivo operativo è conservare **pannello e gameplay COD a 120 Hz/FPS** men
 
 - USB rimane collegato solo per controllo/lifecycle ADB;
 - HEVC e AAC viaggiano direttamente sul Wi-Fi;
-- l'app Android basata su MediaProjection non va usata per le partite a 120, perché MagicOS aggancia il pannello a 60 Hz;
+- una normale app Android basata su MediaProjection aggancia il pannello a 60 Hz; l'app KeepHz (`android-recorder/`) evita il calo e registra sul dispositivo, senza PC;
 - il controllo totalmente senza cavo non è affidabile su questo firmware: quando si scollega USB, MagicOS termina i processi shell anche con ADB wireless/Shizuku.
 
 Non disattivare le protezioni termiche. La soglia osservata è **skin 40 °C / Thermal Status 2**: da lì MagicOS riduce progressivamente 120→90→60.

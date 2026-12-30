@@ -77,9 +77,6 @@ preflight() {
     model=$("$ADB" shell getprop ro.product.model 2>/dev/null | tr -d '\r')
     echo "[*] device: ${model:-unknown}"
     echo "[*] contract: one thing changes per arm; everything else stays identical"
-    if "$ADB" shell "ps -A -o NAME" 2>/dev/null | grep -qE 'com.honor.keephzapp'; then
-        echo "[!] a MediaProjection capture app is running: it pins the panel to 60 Hz by itself" >&2
-    fi
 }
 
 open_pattern() {

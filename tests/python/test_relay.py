@@ -93,3 +93,46 @@ def test_a_new_dial_closes_the_old_link():
     relay.stop.set()
     relay.close_sources()
     new.close()
+
+
+def test_dead_consumers_leave_even_without_stats(tmp_path):
+    relay = make(stats=0)
+    dead = relay_module.Consumer(None, 'record', record_path=str(tmp_path / 'missing' / 'x.ts'), relay=relay)
+    relay.add_consumer(dead)
+    dead.thread.join(5)
+    assert not dead.alive
+    relay.publish([b'\x47' + bytes(relay_module.TS_PACKET_SIZE - 1)])
+    assert relay.consumers == []
+
+
+def test_a_chunk_already_read_from_the_old_link_is_not_published():
+    relay = make()
+    relay.source_generation = 1
+    published = []
+    relay.publish = published.extend
+    packet = b'\x47\x1f\xff\x10' + bytes(relay_module.TS_PACKET_SIZE - 4)
+    real, count = relay.fan_out, []
+
+    def fan_out(p):  # the tablet dials again after the second packet of the chunk
+        real(p)
+        count.append(p)
+        if len(count) == 2:
+            relay.source_generation = 2
+    relay.fan_out = fan_out
+    ours, theirs = socket.socketpair()
+    theirs.sendall(packet * 5)
+    theirs.close()
+    relay.read_source(ours, ('127.0.0.1', 1), 1)
+    assert len(count) == 2
+    assert published == []
+
+
+@pytest.mark.parametrize('rule, ok', [
+    ('192.0.2.300', False), ('192.168.1.2.3', False), ('tablet', False),
+    ('192.0.2.', True), ('192.0.2', True), ('192.0.2.1, 198.51.100.0/24', True),
+])
+def test_a_mistyped_allow_ip_is_refused_at_start(rule, ok, monkeypatch, capsys):
+    monkeypatch.setattr(relay_module.sys, 'argv', ['relay', '--allow-ip', rule])
+    monkeypatch.setattr(Relay, 'run', lambda self: None)
+    assert relay_module.main() == (0 if ok else 2)
+    assert ('--allow-ip' in ''.join(capsys.readouterr())) is not ok

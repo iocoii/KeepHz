@@ -99,7 +99,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
-        if (code != CONSENT || result != RESULT_OK || pending == null) return;
+        if (code != CONSENT || pending == null) return;
+        JSONObject pending = this.pending;
+        this.pending = null;
+        if (result != RESULT_OK) return;
         Intent i = new Intent(this, RecorderService.class).setAction(RecorderService.START)
                 .putExtra("result", result).putExtra("data", data)
                 .putExtra("fps", pending.optInt("fps", 60)).putExtra("bitrate", pending.optInt("bitrate", 10_000_000))
@@ -109,7 +112,11 @@ public class MainActivity extends Activity {
         String pkg = pending.optString("game_package");
         if (!pkg.isEmpty()) {
             try { i.putExtra("uid", getPackageManager().getApplicationInfo(pkg, 0).uid); }
-            catch (Exception e) { Monitor.log("App not found: " + pkg + ". Recording not started"); return; }
+            catch (Exception e) {
+                Monitor.log("App not found: " + pkg + ". Recording not started");
+                Toast.makeText(this, "Not recording: the app you chose is no longer installed", Toast.LENGTH_LONG).show();
+                return;
+            }
         }
         startForegroundService(i);
     }

@@ -393,6 +393,9 @@ class Relay:
         """Hand a chunk of whole packets to every consumer (single lock each)."""
         with self.lock:
             targets = list(self.consumers)
+        if not all(c.alive for c in targets):
+            # Here and not only in report(): with --stats 0 that thread never runs.
+            self.remove_dead_consumers()
         for consumer in targets:
             consumer.offer(packets)
 
@@ -552,9 +555,11 @@ class Relay:
                         continue
                     packet = bytes(buffered[:TS_PACKET_SIZE])
                     del buffered[:TS_PACKET_SIZE]
+                    if generation != self.source_generation:
+                        break  # dialled again while this chunk was being read
                     self.fan_out(packet)
                     run.append(packet)
-                if run:
+                if run and generation == self.source_generation:
                     self.publish(run)
         except OSError as exc:
             if not self.stop.is_set():
@@ -638,8 +643,16 @@ def main():
 
     try:
         for rule in args.allow_ip.split(","):
+            rule = rule.strip()
             if "/" in rule:
-                ipaddress.ip_network(rule.strip(), strict=False)
+                ipaddress.ip_network(rule, strict=False)
+            elif rule:
+                # Leading numbers are fine (192.0.2.): fill the missing ones to check the rest.
+                parts = rule.rstrip(".").split(".")
+                try:
+                    ipaddress.IPv4Address(".".join(parts + ["0"] * (4 - len(parts))))
+                except ValueError:
+                    raise ValueError("%r is not an IPv4 address" % rule) from None
     except ValueError as exc:
         ts_error("[!] --allow-ip: %s" % exc)
         return 2

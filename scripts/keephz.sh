@@ -24,6 +24,7 @@ fi
 
 PORT="${PORT:-12345}"
 OBS_PORT="${OBS_PORT:-12347}"
+export OBS_PORT   # the dashboard preview reads it
 AUTO_SIZE=0
 if [ -z "${_ENV_WIDTH:-${WIDTH:-}}" ] && [ -z "${_ENV_HEIGHT:-${HEIGHT:-}}" ]; then
     AUTO_SIZE=1
@@ -63,6 +64,9 @@ BYPASS="${BYPASS:-full}"
 VD_REFRESH="${VD_REFRESH:-0}"
 # Plain `adb` is unambiguous with a single device, wired or wireless. Set
 # ADB_SERIAL (ip:port) when both a USB and a wireless adb session exist.
+# restore.sh is a separate process and needs them too, also when they come from wireless.conf.
+[ -z "${ADB_SERIAL:-}" ] || export ADB_SERIAL
+[ -z "${GAME_PACKAGE:-}" ] || export GAME_PACKAGE
 if [ -n "${ADB_SERIAL:-}" ]; then
     ADB="adb -s $ADB_SERIAL"
 else
@@ -201,9 +205,7 @@ EOF
     $ADB shell "service call AGPService 154 i32 120" >/dev/null 2>&1 || true
     fi
 
-    # 4. Stop any previous instance. MediaProjection pins MagicOS to 60 Hz and
-    # must never overlap the isolated shell engine used for 120 Hz gameplay.
-    $ADB shell "am force-stop com.honor.keephzapp" >/dev/null 2>&1 || true
+    # 4. Stop any previous instance.
     $ADB shell "pkill -f com.honor.bypass.KeepHz" >/dev/null 2>&1 || true
     sleep 0.5
 
