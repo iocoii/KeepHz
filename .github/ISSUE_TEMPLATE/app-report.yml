@@ -1,0 +1,26 @@
+name: App on my device / 我的机型
+description: Tell me if the Android app works on your HONOR. 告诉我安卓版在你的荣耀设备上能不能用。
+title: "[App] "
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Model and MagicOS version / 机型和 MagicOS 版本
+      placeholder: HONOR Magic6 Pro, MagicOS 9
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Does the screen stay at its high refresh rate while recording? / 录制时屏幕是否保持高刷新率？
+      options:
+        - "Yes / 是"
+        - "No / 否"
+        - "The app does not record / 无法录制"
+        - "Not sure / 不确定"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else / 其他说明

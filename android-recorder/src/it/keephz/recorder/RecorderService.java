@@ -118,7 +118,7 @@ public class RecorderService extends Service {
         uid = i.getIntExtra("uid", -1);
         withAudio = i.getBooleanExtra("audio", true);
         if ("avc".equals(i.getStringExtra("codec"))) videoType = MediaFormat.MIMETYPE_VIDEO_AVC;
-        segmentUs = i.getIntExtra("split", 5) * 60_000_000L;
+        segmentUs = i.getIntExtra("split", 0) * 60_000_000L;
         DisplayMetrics m = new DisplayMetrics();
         getSystemService(DisplayManager.class).getDisplay(0).getRealMetrics(m);
         int longSide = Math.max(m.widthPixels, m.heightPixels), shortSide = Math.min(m.widthPixels, m.heightPixels);

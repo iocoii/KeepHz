@@ -11,7 +11,7 @@ KeepHz invia al PC lo schermo e l'audio di gioco di un dispositivo HONOR, cercan
 - OBS Studio se vuoi trasmettere o registrare con OBS, da installare separatamente.
 - Su Linux, Python 3.10 o successivo. Al primo avvio FFmpeg viene scaricato se manca, per anteprima, registrazione e vista dello schermo nel browser; OBS può ricevere il flusso anche senza FFmpeg sul PC.
 
-**Compatibilità:** HONOR MagicPad 2 (ROD2-W09, SM8635, MagicOS 10) è l'unico dispositivo con un benchmark completo. HONOR 200 Pro (ELP-NX9, SM8635, MagicOS 11.0.0) ha "Quick smoke test confirmed (10s capture + 120 Hz panel on MagicOS 11.0.0); full soak & frame-ID benchmark pending". Nessun altro dispositivo ha un risultato completo; i chip diversi da SM8635 non sono stati provati e sono più incerti. Il pulsante **Run doctor** controlla i prerequisiti in circa un minuto: un esito positivo non garantisce la cattura né il mantenimento dei 120 Hz. Gli aggiornamenti del firmware possono cambiare la compatibilità.
+**Compatibilità:** HONOR MagicPad 2 e HONOR 200 Pro hanno registrato 120 immagini diverse al secondo in prove brevi. Solo il MagicPad 2 ha un test di 30 minuti. HONOR 200 e HONOR 400 Smart funzionano in parte. L'elenco aggiornato è nella [tabella dei dispositivi](../README.md#tested-devices). Il pulsante **Run doctor** controlla i prerequisiti in circa un minuto: un esito positivo non garantisce la cattura né i 120 Hz costanti, e un aggiornamento del firmware può cambiare la compatibilità.
 
 ## 1. Abilita il debug USB su HONOR
 

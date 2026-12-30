@@ -96,8 +96,8 @@
           <p class="label">Video format</p>
           <div class="segmented row"><label><input type="radio" name="codec" value="hevc" checked><span>H.265, smaller</span></label><label><input type="radio" name="codec" value="avc"><span>H.264, opens anywhere</span></label></div>
           <p class="label">Start a new file every</p>
-          <div class="segmented row"><label><input type="radio" name="split" value="5" checked><span>5 min</span></label><label><input type="radio" name="split" value="15"><span>15 min</span></label><label><input type="radio" name="split" value="30"><span>30 min</span></label><label><input type="radio" name="split" value="0"><span>Never</span></label></div>
-          <p class="hint">A crash can only damage the file being written.</p>
+          <div class="segmented row"><label><input type="radio" name="split" value="5"><span>5 min</span></label><label><input type="radio" name="split" value="15"><span>15 min</span></label><label><input type="radio" name="split" value="30"><span>30 min</span></label><label><input type="radio" name="split" value="0" checked><span>Never</span></label></div>
+          <p class="hint">Recording goes on without a break. You just get more files.</p>
           <label for="audio-gain">Volume boost, dB</label><input id="audio-gain" type="number" min="-24" max="24" step="0.5" value="0" inputmode="decimal"><p class="hint">−24 to +24. Raise it only if the recording is quiet.</p>
         </details>
       </fieldset>

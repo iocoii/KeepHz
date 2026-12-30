@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
                 .putExtra("result", result).putExtra("data", data)
                 .putExtra("fps", pending.optInt("fps", 60)).putExtra("bitrate", pending.optInt("bitrate", 10_000_000))
                 .putExtra("gain", pending.optDouble("audio_gain_db", 0)).putExtra("height", pending.optInt("height", 1080))
-                .putExtra("split", pending.optInt("split", 5))
+                .putExtra("split", pending.optInt("split", 0))
                 .putExtra("audio", pending.optBoolean("audio", true)).putExtra("codec", pending.optString("codec", "hevc"));
         String pkg = pending.optString("game_package");
         if (!pkg.isEmpty()) {

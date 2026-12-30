@@ -1,5 +1,5 @@
-name: KeepHz device compatibility report
-description: Report KeepHz results on an HONOR device.
+name: PC version on my device
+description: Report results of the PC version on an HONOR device.
 title: "[Device] "
 body:
   - type: input
