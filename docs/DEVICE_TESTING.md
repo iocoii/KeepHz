@@ -61,7 +61,7 @@ failed: fix the display setting first.
 
 ## Send it in
 
-Open a device report with the `doctor` file from `results/devices/`, the `evidence.json` of the five
+Open a device report with the `doctor` file from `results/devices/`, the `.json` files of the five
 arms from `results/frames/`, the model, chip, MagicOS version and build, and the refresh setting you
 used. Do not attach serial numbers or video clips.
 

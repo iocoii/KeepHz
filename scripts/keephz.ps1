@@ -9,7 +9,7 @@
     MPEG-TS endpoint on 127.0.0.1:12347.
 
     .\keephz.ps1 -Start                 start the engine (60 FPS, 10 Mbps)
-    .\keephz.ps1 -Start -Fps 120        120 FPS capture (needs more Wi-Fi... here: USB)
+    .\keephz.ps1 -Start -Fps 120        120 FPS capture (hotter, for short clips)
     .\keephz.ps1 -Play                  open the player window TikTok LIVE Studio captures
     .\keephz.ps1 -Record                record HEVC + AAC and finalize an MP4
     .\keephz.ps1 -Status                last stats from the engine log
@@ -42,9 +42,9 @@ param(
     [string]$GamePackage = $(if ($env:GAME_PACKAGE) { $env:GAME_PACKAGE } else { '' }),
     [string]$AdbPath,
     [string]$WindowTitle = 'KeepHz',
-    [int]$Restarts = 100,             # tentativi di riconnessione del player (1 = nessuna watchdog)
-    [string]$Hwaccel = 'none',           # software: e' il modo che ha mostrato l'immagine. 'auto' solo dopo aver visto la finestra funzionare
-    [string]$Source = 'usb'           # 'usb' = 127.0.0.1:ObsPort via adb forward | altrimenti host:porta del tablet
+    [int]$Restarts = 100,             # player reconnection attempts (1 = do not reconnect)
+    [string]$Hwaccel = 'none',           # software decoding, the safest; try 'auto' once the window works
+    [string]$Source = 'usb'           # 'usb' = 127.0.0.1:ObsPort via adb forward | or host:port of the tablet
 )
 
 # adb itself honors ANDROID_SERIAL for every invocation, including Start-Process.
@@ -207,7 +207,7 @@ function Show-NextSteps {
     Write-Host ''
     Write-Host ' [SUCCESS] engine running. Now give the feed to TikTok LIVE Studio:' -ForegroundColor Green
     Write-Host "    1. .\keephz.ps1 -Play          (window titled '$WindowTitle', video + audio decoded here)"
-    Write-Host     '    2. in TikTok LIVE Studio: Add Source > "Cattura finestra" / "Window Capture" > KeepHz'
+    Write-Host     '    2. in TikTok LIVE Studio: Add Source > "Window Capture" > KeepHz'
     Write-Host     '       if that source can also take app audio, enable it there; otherwise keep'
     Write-Host     '       LIVE Studio''s own "Desktop Audio" enabled - the player outputs to it.'
     Write-Host     '    3. mute or headphones the TABLET speakers: the game sound now comes from this PC.'
@@ -261,15 +261,14 @@ function Stop-Engine {
 }
 
 function Start-Player {
-    # -Source 'usb' usa l'adb forward (fallback cablato), altrimenti il player chiama
-    # il muxer del tablet in diretta: stessa socket, stesso flusso, nessun relay.
+    # -Source 'usb' goes through adb forward; host:port connects straight to the tablet.
     $script:SkipForward = $false
     if ($Source -ne 'usb') {
         if ($Source -notmatch '^[\w\.\-]+:\d+$') {
-            Write-Bad "-Source deve essere host:porta, es. 192.0.2.10:12347"
+            Write-Bad "-Source must be host:port, e.g. 192.0.2.10:12347"
             exit 1
         }
-        Write-Step '*' "sorgente wireless diretta: tcp://$Source (il cavo non trasporta media)"
+        Write-Step '*' "direct Wi-Fi source: tcp://$Source"
         $ObsPort = [int]($Source.Split(':')[1])
         $script:SkipForward = $true
     }
@@ -290,22 +289,20 @@ function Start-Player {
         $url = "tcp://$Source"
     }
 
-    # Prima di aprire una finestra che potrebbe restare nera, chiediamo allo stesso
-    # motore di probe di FFmpeg se nello TS c'e' anche il video. Soglia reale di questo
-    # flusso, misurata: 193279 byte per "detected hevc with score=51" -> probesize deve
-    # stare sopra, e ci stiamo comodi.
+    # Check that the stream carries video before opening a window that would stay black.
+    # FFmpeg needs about 193 KB of this stream to recognise HEVC, so probesize stays above that.
     $ffprobe = Resolve-Tool 'ffprobe.exe'
     if ($ffprobe) {
-        Write-Step '*' "verifico che il flusso trasporti anche il video prima di aprire la finestra..."
+        Write-Step '*' "checking that the stream carries video..."
         $seen = & $ffprobe -v error -select_streams v -probesize 5000000 -analyzeduration 5000000 `
                        -show_entries stream=codec_name,width,height -of csv ($url + "?listen=0") 2>&1 |
                 ForEach-Object { "$_".Trim() } | Where-Object { $_ -and $_ -ne 'program,' }
         if (-not $seen) {
-            Write-Bad 'NESSUNO STREAM VIDEO nel flusso: un player aprirebbe solo una finestra nera.'
-            Write-Bad 'Il problema e'' a monte del player (motore/client), non nel renderer.'
+            Write-Bad 'No video in the stream: a player would only open a black window.'
+            Write-Bad 'Check that the engine is running, then try again.'
             exit 1
         }
-        Write-Step '+' ("video nel flusso: " + ($seen -join ' | '))
+        Write-Step '+' ("video in the stream: " + ($seen -join ' | '))
     }
 
     $mpv    = Resolve-Tool 'mpv.exe'
@@ -313,8 +310,6 @@ function Start-Player {
     $exe = $null; $playerArgs = $null
     if ($mpv) {
         $exe = $mpv
-        # Il tcp reader di mpv piu' il demuxer mpegts di FFmpeg: la coppia che
-        # tollera un flusso live senza durata e non seekable.
         $hwdec = 'no'
         if ($Hwaccel -ne 'none') { $hwdec = 'auto-safe' }
         $playerArgs = @('--no-border', '--force-window', ("--title={0}" -f $WindowTitle),
@@ -324,41 +319,32 @@ function Start-Player {
                         '--demuxer-lavf-probesize=5000000', '--demuxer-lavf-analyzeduration=5000000', $url)
     } elseif ($ffplay) {
         $exe = $ffplay
-        # Il probe DEVE restare sopra i 193279 byte che a questo flusso servono per
-        # "detected hevc with score=51": sotto quella soglia ffmpeg non vede lo stream video
-        # e ffplay apre una finestra nera con l'audio che gira (l'ho misurato sulla sua pelle).
-        # Il ritardo di alcuni secondi a tablet fermo non e' un difetto del player: a 1 FPS
-        # 193 KB arrivano in ~7 s. Con il gioco in movimento il flusso e' 9 Mbps e il probe
-        # dura una frazione di secondo.
-        # These are the exact options that produced a visible picture on the laptop when
-        # typed by hand: software decode plus a probe window big enough for libavformat to
-        # actually find the HEVC stream (>= 193279 bytes measured). Do not shrink the probe
-        # again: below that threshold ffplay shows audio-only and a black window.
+        # Do not shrink the probe: under about 193 KB ffplay finds only the audio and shows a
+        # black window. On a still screen those bytes can take a few seconds to arrive.
         $playerArgs = @('-v', 'error', '-hwaccel', $Hwaccel,
                         '-fflags', 'nobuffer+genpts', '-flags', 'low_delay',
                         '-probesize', '5000000', '-analyzeduration', '1000000',
                         '-framedrop', '-window_title', $WindowTitle, '-f', 'mpegts',
                         ("{0}?listen=0" -f $url))
     } else {
-        Write-Bad 'neither mpv nor ffplay found. Install FFmpeg (porta ffplay e ffprobe):'
+        Write-Bad 'neither mpv nor ffplay found. Install FFmpeg (it brings ffplay and ffprobe):'
         Write-Bad     '    winget install -e --id Gyan.FFmpeg'
-        Write-Bad     'poi:  .\keephz.ps1 -Play'
+        Write-Bad     'then:  .\keephz.ps1 -Play'
         exit 1
     }
 
-    # Un ingegnere morto a meta' live chiude anche la socket: il player riprova da
-    # solo, cosi' chi sta guardando non deve toccare nulla.
+    # If the engine stops, the player closes too: open it again until it comes back.
     for ($attempt = 1; $attempt -le $Restarts; $attempt++) {
         Write-Host ("    " + $exe + " " + ($playerArgs -join ' '))
         $proc = Start-Process -FilePath $exe -ArgumentList $playerArgs -PassThru
-        Write-Step '*' ("finestra '{0}' attiva (pid {1}) - tentativo {2} di {3}   [Ctrl+C qui per smettere]" -f `
+        Write-Step '*' ("window '{0}' open (pid {1}), attempt {2} of {3}   [Ctrl+C here to stop]" -f `
                 $WindowTitle, $proc.Id, $attempt, $Restarts)
         while (-not $proc.HasExited) { Start-Sleep -Milliseconds 500 }
         if ($Restarts -le 1) { break }
-        Write-Step '!' ("finestra chiusa: riconnessione a $url tra 2 s (tentativo {0})" -f ($attempt + 1))
+        Write-Step '!' ("window closed: reconnecting to $url in 2 s (attempt {0})" -f ($attempt + 1))
         Start-Sleep -Seconds 2
     }
-    Write-Step '+' ("prova indipendente che il flusso arrivi:  ffprobe -v error -show_entries stream=codec_name,width,height -of csv ""$url?listen=0""")
+    Write-Step '+' ("to check the stream yourself:  ffprobe -v error -show_entries stream=codec_name,width,height -of csv ""$url?listen=0""")
 }
 
 function Start-Recording {

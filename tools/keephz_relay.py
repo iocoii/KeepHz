@@ -8,7 +8,7 @@ Studio, ffmpeg, a recording) connect to 127.0.0.1 on --local-port, exactly as
 they do over USB, so their configuration never has to change between modes.
 
 Standard library only, no third-party packages, no OS-specific calls: the same
-file runs on Pop!_OS and Windows 11 (python keephz_relay.py ...).
+file runs on Linux and Windows (python keephz_relay.py ...).
 
     python3 tools/keephz_relay.py                      # tablet dials :12348
     python3 tools/keephz_relay.py --record capture.ts   # + keep a TS file

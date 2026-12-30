@@ -29,7 +29,9 @@ Start recording on an HONOR phone or tablet and MagicOS drops the screen from 12
 | **HONOR 200**, MagicOS 11 | **120 Hz**, 117 different images per second | 60 |
 | **HONOR 400 Smart**, MagicOS 9 | **90 Hz**, 89 different images per second | 60 |
 
-Measured on 25 and 26 December 2026 by counting numbered frames, with the engine of the [PC version](docs/PC.md). The Android app uses the same trick and is in use on the MagicPad 2. On MagicOS 9 the PC version also needs a permission that a normal app does not have, so the app may still drop to 60 there. [Method and raw data](results/devices/2026-12-25_frame-id.md).
+The table comes from the [PC version](docs/PC.md), counting numbered frames: [method and data](results/devices/2026-12-25_frame-id.md).
+
+The Android app uses the same trick. On the HONOR 200 Pro, recording at 120 FPS and native resolution for about a minute, the panel stayed at 120 Hz and the video missed 2 frames out of 6,437. On MagicOS 9 the PC version needs a permission that a normal app does not have, so the app may still drop to 60 there.
 
 It relies on MagicOS, so it does nothing on other brands. Got another HONOR? Record for a minute and [tell me what happened](../../issues/new/choose). "It doesn't work" helps as much as "it works".
 
@@ -49,4 +51,4 @@ There is also a [PC version](docs/PC.md), over USB, for streaming with OBS and f
 
 ## Build it
 
-Build the app with `./android-recorder/build.sh`. The raw data is in [`results/`](results). More: [every test so far](results/test-matrix.md), including the ones that failed · [roadmap](ROADMAP.md) · [research notes](docs/research/README.md), in Italian.
+`./android-recorder/build.sh` makes the app. Everything else is in [docs/BUILD.md](docs/BUILD.md).

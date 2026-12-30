@@ -15,7 +15,7 @@ def main():
     output = ROOT / 'dist/release'
     common = [
         'LICENSE', 'THIRD_PARTY_NOTICES.md',
-        'docs/START_HERE.md', 'docs/START_HERE.it.md', 'docs/BUILD.md',
+        'docs/START_HERE.md', 'docs/BUILD.md',
         'packaging/runtime-manifest.json',
         'tools/keephz.jar', 'tools/keephz.jar.sha256',
         'tools/display_modes.py', 'tools/device_report.py', 'tools/keephz_relay.py',

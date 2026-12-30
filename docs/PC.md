@@ -29,16 +29,13 @@ Same game, same tablet, both recording at 30 FPS. Drawn from the raw logs: [firs
 
 Long recordings at 120 FPS overheat the tablet: use the 30 or 60 FPS preset and a fan.
 
-## Build it
+## From the terminal
 
-You need Linux, JDK 21 and the Android SDK with `platforms;android-35` and `build-tools;35.0.0`.
+On Linux, after [building it](BUILD.md):
 
 ```bash
-export ANDROID_HOME="$HOME/Android/Sdk"
-./scripts/build.sh              # tools/keephz.jar, reproducible
 ./scripts/keephz.sh doctor      # read-only check of the connected device
 ./scripts/keephz.sh start 60
 ./scripts/keephz.sh view 60
 ./scripts/keephz.sh stop        # puts the refresh-rate settings back
 ```
-

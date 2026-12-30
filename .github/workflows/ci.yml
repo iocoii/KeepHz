@@ -59,7 +59,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Compile Python tools and scripts
-        run: python -m py_compile tools/*.py tools/keephz_ui/*.py scripts/*.py
+        run: python -m py_compile tools/*.py tools/keephz_ui/*.py
       - name: Run Python tests when present
         shell: bash
         run: |

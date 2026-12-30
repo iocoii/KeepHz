@@ -34,13 +34,12 @@ HEIGHT="${_ENV_HEIGHT:-${HEIGHT:-1200}}"
 FPS="${_ENV_FPS:-${FPS:-60}}"          # Default recommended: 60 FPS
 BITRATE="${_ENV_BITRATE:-${BITRATE:-0}}"   # 0 = auto based on FPS; leaner for Wi-Fi
 
-# Quale binario installare/avviare: di default il jar costruito da ./scripts/build.sh.
-# JAR_PATH=tools/keephz-known-good.jar serve per l'A/B contro l'ultimo commit noto-buono.
+# The engine to install: by default the jar made by ./scripts/build.sh.
 JAR_PATH="${JAR_PATH:-$REPO_ROOT/tools/keephz.jar}"
 
 PLAYER="ffplay"
 # Playback PTS compensation in microseconds.  Keep 0: the AudioPolicy loopback
-# already timestamps every block at its real DAC render time (see notes §6), and
+# already timestamps every block at its real DAC render time, and
 # both tracks share one clock inside the MPEG-TS, so OBS needs no offset.
 AUDIO_COMP_US="${AUDIO_COMP_US:-0}"
 # Pre-encoder audio gain in dB.  The playback tap is post-volume, so raising this
@@ -75,7 +74,7 @@ fi
 
 usage() {
     cat <<EOF
-KeepHz — dispositivo HONOR — Configurable Low-Latency A/V Capture Engine
+KeepHz: screen and sound capture for HONOR devices
 Usage: $0 <command> [options]
 
 Commands:
@@ -113,11 +112,11 @@ EOF
 
 check_device() {
     if [ "$($ADB get-state 2>/dev/null || true)" != "device" ]; then
-        echo "[-] Nessun dispositivo ADB autorizzato selezionato. Collegare un dispositivo HONOR; impostare ADB_SERIAL se necessario."
+        echo "[-] No authorized adb device. Connect an HONOR device, and set ADB_SERIAL if there is more than one."
         exit 1
     fi
     MODEL=$($ADB shell getprop ro.product.model 2>/dev/null | tr -d '\r' || true)
-    MODEL="${MODEL:-dispositivo HONOR}"
+    MODEL="${MODEL:-HONOR device}"
 }
 
 resolve_capture_size() {
@@ -235,12 +234,8 @@ EOF
         AUDIO_UID="${AUDIO_UID:--1}"
     fi
     echo "[*] Launching KeepHz background daemon (playback UID: ${AUDIO_UID})..."
-    # DETACH=1 (default) lancia il motore sotto setsid+nohup con log dentro il tablet.
-    # Perche': app_process e' figlio della sessione adb shell, quindi staccando il cavo
-    # - o chiudendo il terminale - partiva un SIGHUP che uccideva lo streaming e il
-    # player restava con la finestra nera su una porta che piu' non rispondeva. Cosi'
-    # il cavo serve solo per avviare: poi il flusso vive di vita sua sul Wi-Fi, e il
-    # portatile lo puo' prendere sia via adb forward sia dalla porta del tablet.
+    # DETACH=1 (default) starts the engine under setsid+nohup, with its log on the device:
+    # closing the terminal would otherwise kill it together with the adb shell session.
     if [ "${DETACH:-1}" = "1" ]; then
         $ADB shell "sh -c 'CLASSPATH=/data/local/tmp/keephz.jar setsid nohup app_process /data/local/tmp com.honor.bypass.KeepHz $PORT $WIDTH $HEIGHT $FPS $BITRATE $OBS_PORT $AUDIO_UID $AUDIO_COMP_US $AUDIO_GAIN_DB${WIRELESS_ARGS:- - 0} $MODE $BYPASS $VD_REFRESH </dev/null >/data/local/tmp/keephz.log 2>&1 &'" >/dev/null 2>&1 || true
         sleep 3
@@ -312,17 +307,17 @@ cmd_obs() {
     echo "[*] Unified timestamped input: tcp://127.0.0.1:${OBS_PORT}?listen=0"
     echo ""
     echo "----------------------------------------------------------------"
-    echo "Configurazione OBS Studio (una sola Sorgente multimediale):"
-    echo "    1. OBS -> Sorgenti -> '+' -> 'Sorgente multimediale'"
-    echo "    2. Nome: 'KeepHz'"
-    echo "    3. Deseleziona 'File locale'"
+    echo "OBS Studio setup (one Media Source):"
+    echo "    1. OBS -> Sources -> '+' -> 'Media Source'"
+    echo "    2. Name: 'KeepHz'"
+    echo "    3. Untick 'Local File'"
     echo "    4. Input: tcp://127.0.0.1:${OBS_PORT}?listen=0"
-    echo "    5. Formato input: mpegts"
-    echo "    6. Spunta la decodifica hardware quando disponibile"
+    echo "    5. Input Format: mpegts"
+    echo "    6. Turn on hardware decoding if available"
     echo "----------------------------------------------------------------"
-    echo "[*] Audio: solo playback del gioco; nessun microfono/ambiente."
-    echo "[*] Video e audio condividono PTS/PCR monotonic dentro lo stesso MPEG-TS."
-    echo "[*] Premi Ctrl+C per fermare la sessione."
+    echo "[*] Sound: only what the device plays, no microphone."
+    echo "[*] Picture and sound arrive in the same stream, already in sync."
+    echo "[*] Press Ctrl+C to close this helper."
     echo ""
 
     # Keep foreground active and log stream statistics
@@ -493,9 +488,9 @@ cmd_wifi() {
     TRANSPORT="wifi"
     cmd_start "$FPS"
     echo ""
-    echo " -> sul PC ricevi il flusso con:"
+    echo " -> on the PC, receive the stream with:"
     echo "      python3 tools/keephz_relay.py --listen-port ${WIFI_PORT} --local-port ${OBS_PORT}"
-    echo "    oppure: $0 relay ${WIFI_HOST}"
+    echo "    or: $0 relay ${WIFI_HOST}"
 }
 
 # cmd_relay [listen_ip]: cross-platform receiver, run on the destination PC.
@@ -531,7 +526,7 @@ cmd_pull() {
     TRANSPORT="pull"
     cmd_start "$FPS"
     echo ""
-    echo " -> sul PC ricevi connettendoti al tablet:"
+    echo " -> on the PC, connect to the tablet with:"
     echo "      python3 tools/keephz_relay.py --connect ${WIFI_HOST}:${OBS_PORT}"
 }
 

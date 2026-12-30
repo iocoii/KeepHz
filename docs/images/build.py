@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FONT = "font-family=\"-apple-system,'Segoe UI',Inter,'Noto Sans',Helvetica,Arial,sans-serif\""
 INK, MUTED, FAINT, DROP = "#ffffff", "#a8a8a8", "#3a3a3a", "#ff8a4c"
-# results/BENCHMARK_20260831_200607.md: the first 391 s of that run are not gameplay.
+# The first 391 s of the Wi-Fi run are not gameplay.
 WIFI_GAME_START = 391
 
 

@@ -69,7 +69,7 @@ back, changing exactly one variable per arm:
 
 | `--arm` | Display name | Flags | Requested refresh | Purpose |
 |---|---|---|---|---|
-| `full` | `EncodeVirtualTest` | 2064 | none (AOSP default 60) | the bypass as it shipped before this audit |
+| `full` | `EncodeVirtualTest` | 2064 | none (AOSP default 60) | the trick alone |
 | `refresh` | `EncodeVirtualTest` | 2064 | 120 | adds the one lever AOSP documents for virtual displays |
 | `noname` | `KeepHzAblation` | 2064 | none | is the whitelisted name load-bearing? |
 | `nogroup` | `EncodeVirtualTest` | 16 | none | is the display-group flag load-bearing? |
@@ -99,29 +99,7 @@ A result is publishable when `evidence.json` exists for every arm of the matrix,
 as they are. A matrix where every arm fails is a useful result too, as long as it is stated
 plainly.
 
-## Relation to existing work (December 2026)
+## Related work
 
-Knowing what already exists changes which claim is worth making.
-
-- **scrcpy PR [#7013](https://github.com/Genymobile/scrcpy/pull/7013)** (September 2026, closed
-  unmerged) asks a mirrored virtual display for the source refresh rate through
-  `VirtualDisplayConfig.setRequestedRefreshRate`, and reports a 116-frame peak on a HONOR AAK-AN00
-  with Android 16. That is the same lever as `--arm refresh` in this repository, reached from a
-  different codebase. It is a strong precedent and it means the refresh request is not a novelty of
-  KeepHz: the ablation exists precisely so the two levers (requested refresh vs. whitelisted
-  display name) can be told apart instead of being bundled into one claim.
-- **scrcpy issue [#4272](https://github.com/Genymobile/scrcpy/issues/4272)** (2023, still open) is
-  the public report of the HUAWEI/HONOR 120 → 60 Hz drop during capture. No upstream fix exists.
-- **AOSP** explains the 60 Hz baseline: `VirtualDisplayAdapter` returns the requested refresh or
-  `60.0f`. It also says the synchronized-refresh vote belongs to `TYPE_EXTERNAL` displays and is off
-  by default, so the panel lock seen on MagicOS is vendor policy, not stock behaviour.
-- **No public, verified, root-free bypass specific to the MagicPad 2 was found.** Everything that
-  claims 120 Hz on HONOR without a locked panel goes through root (disabling `hwaps`/`hnaps`/
-  `iaware`) or through an unmerged patch on another model. The token `EncodeVirtualTest` appears in
-  no public source: not in AOSP, not in code search, not in any forum.
-
-The honest positioning that follows from this: the architecture (shell `app_process` + virtual
-display + MediaCodec + audio loopback + TCP) is shared with scrcpy and its forks; the contribution
-here is the HONOR-specific finding, the separated measurement, and a harness anyone can rerun. A
-repository that claimed "first 120 FPS capture without root" would be wrong twice: on the precedent,
-and on the missing distinct-frame evidence.
+- scrcpy issue [#4272](https://github.com/Genymobile/scrcpy/issues/4272) reports the drop from 120 to 60 Hz on HUAWEI and HONOR devices.
+- scrcpy PR [#7013](https://github.com/Genymobile/scrcpy/pull/7013) asks the virtual display for the source refresh rate, the same idea as `--arm refresh` here.

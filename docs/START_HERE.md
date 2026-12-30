@@ -2,8 +2,6 @@
 
 KeepHz sends an HONOR device's screen and game audio to your PC while trying to keep the device's display at 120 Hz. The dashboard opens in your browser; you do not need to compile anything when using a release.
 
-[Italiano](START_HERE.it.md)
-
 ## What you need
 
 - An HONOR phone or tablet with MagicOS, a USB **data** cable and a Windows 10/11 or Linux PC.

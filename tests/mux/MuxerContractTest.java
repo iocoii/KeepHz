@@ -224,7 +224,7 @@ public final class MuxerContractTest {
         int patCcs = distinctCcs(ts, PAT_PID), pmtCcs = distinctCcs(ts, PMT_PID);
         check("[GAP] PAT/PMT re-broadcast advances its continuity counter",
                 patCcs <= 1 && pmtCcs <= 1,
-                "valori CC distinti: PAT=" + patCcs + " PMT=" + pmtCcs + "  (atteso >1 se a norma)");
+                "distinct CC values: PAT=" + patCcs + " PMT=" + pmtCcs + "  (expected >1)");
     }
 
     private static int distinctCcs(Ts ts, int pid) {
@@ -243,9 +243,9 @@ public final class MuxerContractTest {
         int firstPid = ((raw[1] & 0x1F) << 8) | (raw[2] & 0xFF);
         int secondPid = raw.length >= 376 ? ((raw[189] & 0x1F) << 8) | (raw[190] & 0xFF) : -1;
         check("T1 client's first two packets are PAT then PMT", firstPid == PAT_PID && secondPid == 0x1000,
-                "primo PID=" + firstPid + " secondo PID=" + secondPid);
+                "first PID=" + firstPid + " second PID=" + secondPid);
         check("T1 no video byte before the tables", parse(raw).byPid.getOrDefault(VIDEO_PID, List.of()).size() > 0,
-                "il flusso contiene anche il video");
+                "the stream carries video too");
     }
 
     private static void t2_continuity() throws Exception {
@@ -260,7 +260,7 @@ public final class MuxerContractTest {
         check("T2 zero continuity gaps on the audio and video PIDs", avGaps.isEmpty(), "gaps " + avGaps);
         check("T2 zero sync losses (188-byte alignment)", ts.syncLoss == 0, "syncLoss=" + ts.syncLoss);
         check("T2 PAT/PMT re-broadcast within 0,5 s of video", ts.byPid.getOrDefault(PAT_PID, List.of()).size() >= 2,
-                "pacchetti PAT=" + ts.byPid.getOrDefault(PAT_PID, List.of()).size());
+                "PAT packets=" + ts.byPid.getOrDefault(PAT_PID, List.of()).size());
     }
 
     private static void t3_gateHoldsLateJoiner() throws Exception {
@@ -279,7 +279,7 @@ public final class MuxerContractTest {
         List<byte[]> aus = accessUnits(parse(late.drain()), VIDEO_PID);
         boolean irap = !aus.isEmpty() && auContainsIrap(aus.get(0));
         check("T3 first video AU of a late joiner contains an IRAP", irap,
-                "tipi NAL del primo AU=" + (aus.isEmpty() ? "nessun AU" : nalTypes(aus.get(0))) + ", AU totali=" + aus.size());
+                "NAL types of the first AU=" + (aus.isEmpty() ? "no AU" : nalTypes(aus.get(0))) + ", total AUs=" + aus.size());
         // the same client must NOT have been starved of the container itself
         check("T3 late joiner still got its tables", parse(late.drain()).byPid.containsKey(PAT_PID), null);
     }
@@ -297,7 +297,7 @@ public final class MuxerContractTest {
         List<byte[]> aus = accessUnits(parse(late.drain()), VIDEO_PID);
         boolean irap = !aus.isEmpty() && auContainsIrap(aus.get(0));
         check("T4 frozen source: joiner still receives an IRAP from the cache", irap,
-                "tipi NAL=" + (aus.isEmpty() ? "nessun AU" : nalTypes(aus.get(0))) + " AU=" + aus.size());
+                "NAL types=" + (aus.isEmpty() ? "no AU" : nalTypes(aus.get(0))) + " AU=" + aus.size());
         check("T4 catch-up clears its pending flag", !muxer.catchUpPending(), null);
     }
 
@@ -318,7 +318,7 @@ public final class MuxerContractTest {
         Ts ts = parse(late.drain());
         check("T5 audio PID flows to a gated client (clock can start)",
                 ts.byPid.getOrDefault(AUDIO_PID, List.of()).size() > 0,
-                "pacchetti audio=" + ts.byPid.getOrDefault(AUDIO_PID, List.of()).size());
+                "audio packets=" + ts.byPid.getOrDefault(AUDIO_PID, List.of()).size());
     }
 
     private static void t6_replayKeepsEstablishedClientsCoherent() throws Exception {
@@ -358,7 +358,7 @@ public final class MuxerContractTest {
             }
         }
         check("T7 declared PES lengths never exceed the bytes on the wire", wrong == 0,
-                "PES con lunghezza dichiarata=" + checked + " eccedenti=" + wrong);
+                "PES with declared length=" + checked + " too long=" + wrong);
         check("T7 stream written to /tmp/mux-contract.ts for ts_diag cross-check", raw.length > 188 * 10,
                 raw.length + " byte");
     }
@@ -376,6 +376,6 @@ public final class MuxerContractTest {
         List<byte[]> aus = accessUnits(parse(late.drain()), VIDEO_PID);
         boolean irap = !aus.isEmpty() && auContainsIrap(aus.get(0));
         check("T8 [GAP] idle-start server cannot replay: joiner gets no IRAP",
-                !pending && !irap, "catchUpPending=" + pending + " AU con IRAP=" + irap);
+                !pending && !irap, "catchUpPending=" + pending + " AU with IRAP=" + irap);
     }
 }

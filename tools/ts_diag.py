@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""MPEG-TS decoder-entry diagnostics, the tool that found the wireless bug.
-
-Built while chasing "audio plays, video is black" through the wireless relay.
-Every subcommand answers one question that had to be answered by hand during
-that investigation, so the next session can re-run the evidence in one line
-instead of rebuilding the analysis.
+"""Inspect the MPEG-TS stream KeepHz sends.
 
     ./tools/ts_diag.py head FILE.ts              first packets, PID/CC/PES shape
     ./tools/ts_diag.py nals FILE.ts              NAL histogram of the video PID
@@ -13,11 +8,7 @@ instead of rebuilding the analysis.
     ./tools/ts_diag.py bisect BAD.ts GOOD.ts     first packet that breaks the probe
     ./tools/ts_diag.py live HOST:PORT [BYTES]    dump a live socket to a file
 
-`bisect` is the one that localised the remaining bug: it splices the first K
-packets of the bad stream onto the good stream and binary searches the smallest
-K at which ffprobe stops recognising the video. Framing was clean long before
-that, which is why the answer had to come from a splice rather than from an
-inspection of headers.
+`bisect` joins the start of a bad file to a good one, to find the first packet that hides the video.
 """
 
 import subprocess
@@ -143,9 +134,9 @@ def cmd_audit(path):
                 got = len(body) - 9 - body[8]
             elif expected is not None:
                 got += len(body)
-        print("%-5s PES analizzati %4d | lunghezza errata %4d | buchi di continuity %d"
+        print("%-5s PES checked %4d | wrong length %4d | continuity gaps %d"
               % (label, units, bad, gaps))
-    print("pacchetti totali %d, fuori sincrono %d" % (len(data) // TS_PACKET_SIZE,
+    print("total packets %d, out of sync %d" % (len(data) // TS_PACKET_SIZE,
                                                       sum(1 for i in range(len(data))
                                                           if data[i:i + TS_PACKET_SIZE + 1][:1] != b"\x47"
                                                           and i % TS_PACKET_SIZE == 0) // 1))
@@ -174,7 +165,7 @@ def cmd_bisect(bad_path, good_path, step_report=True):
         return "hevc" in proc.stdout
 
     if not probes(2):
-        print("il blocco iniziale del file cattivo bastona gia' da solo: il difetto e' nella testata")
+        print("the first packets of the bad file are enough to break it: the fault is at the start")
         return
     low, high = 2, common
     while high - low > 4:
@@ -183,9 +174,9 @@ def cmd_bisect(bad_path, good_path, step_report=True):
             low = middle
         else:
             high = middle
-    print("soglia: con i primi %d pacchetti (%d B) il probe passa, con %d fallisce"
+    print("threshold: with the first %d packets (%d B) the probe passes, with %d it fails"
           % (low, low * TS_PACKET_SIZE, high))
-    print("-> esaminare i pacchetti da %d a %d del file cattivo:" % (low, high))
+    print("-> look at packets %d to %d of the bad file:" % (low, high))
     cmd_head(bad_path, high + 2)
 
 

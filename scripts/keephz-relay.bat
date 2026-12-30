@@ -3,9 +3,9 @@ rem =====================================================================
 rem  KeepHz wireless receiver - Windows 11 launcher
 rem
 rem  Same program as on Linux (tools\keephz_relay.py), standard library
-rem  only: no pip installs, no vendor tooling, nothing Pop!_OS specific.
+rem  only.
 rem
-rem  Push mode (tablet dials this PC, the direction you asked for):
+rem  Push mode (the tablet dials this PC):
 rem      scripts\keephz-relay.bat
 rem  Pull mode (this PC dials the tablet, needs no firewall rule at all):
 rem      scripts\keephz-relay.bat --connect 192.0.2.10:12347
