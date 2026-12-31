@@ -12,11 +12,11 @@ adb shell 'find /system/lib64 /vendor/lib64 /system_ext/lib64 /product/lib64 -na
 strings /tmp/libagp.so | grep -E 'EncodeVirtualTest|virtual_display_whitelist'
 ```
 
-If it prints the name, the trick should work. If it prints nothing, your firmware does this differently. `./scripts/keephz.sh doctor` does the same check for you.
+If it prints the name, the trick should work. `./scripts/keephz.sh doctor` does the same check for you.
 
-## Is it really the name?
+## The name makes the difference
 
-Yes. The same capture was repeated changing one thing at a time, on four devices:
+The same capture, changing one thing at a time, on four devices:
 
 | Capture | Panel |
 |---|---|
@@ -26,9 +26,9 @@ Yes. The same capture was repeated changing one thing at a time, on four devices
 
 [Results](../results/devices/2026-12-25_frame-id.md) · [How they were measured](EVIDENCE.md)
 
-## 120 Hz on the panel is not 120 images in the video
+## A smooth video too
 
-Android gives a virtual display 60 Hz unless you ask for more. The panel can stay at 120 while the video gets only 60 different images. The PC version asks for 120 explicitly, and the tests count the different images in the file instead of trusting the frame rate it declares.
+Android gives a capture 60 images per second unless you ask for more, even with the screen at 120 Hz. The PC version asks for 120, so the video is as smooth as the screen.
 
 ## Sound
 

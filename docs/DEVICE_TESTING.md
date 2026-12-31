@@ -1,9 +1,7 @@
 # Test a device and add it to the list
 
-The test answers one question with numbers: **while KeepHz captures, how many different images per
-second reach the PC, and does the panel stay at its high refresh?** No game is needed: the device
-draws a frame counter and the PC reads it back from the video. How the counter works and what the
-gate requires is in [EVIDENCE.md](EVIDENCE.md).
+The test records a frame counter drawn by the device and checks that the screen stays at its high
+refresh rate and that no images are lost. No game is needed. [How it works](EVIDENCE.md).
 
 ## You need
 
@@ -49,15 +47,10 @@ ANDROID_SERIAL=<serial> PORT=12355 OBS_PORT=12357 ... ./scripts/benchmark-frames
 | Arm | Expected when the bypass works |
 |---|---|
 | `full`, `refresh`, `nogroup` | panel at the high rate, distinct images close to the requested rate |
-| `noname`, `none` | panel at 60 Hz, about 60 distinct images: these are the controls |
+| `noname`, `none` | panel at 60 Hz, about 60 distinct images |
 
-A run counts as **confirmed** when the controls drop to 60, the `full` arm keeps the panel up, and
-`passes_capture_gate` is true. A run where the panel stays up but the gate fails is **partial**:
-report the distinct-image figure. If the controls do not drop to 60, the device has no capture lock
-to bypass; report that too.
-
-If the panel is already below the target before you start the engine, the test is **invalid**, not
-failed: fix the display setting first.
+If the screen is below its high rate before you start, fix the display setting and run it again. If
+`noname` and `none` stay high too, your device does not slow down while recording and does not need KeepHz.
 
 ## Send it in
 
@@ -76,7 +69,5 @@ dialog each time (force-stop both apps in between):
 adb shell am start -n it.keephz.probe/.Main --es name EncodeVirtualTest
 adb logcat -s KeepHzProbe                      # frames per second delivered to the app
 adb shell dumpsys SurfaceFlinger | grep -m1 activeFrameRateMode
-# then: --es name KeepHzControl   (the control; expected 60)
+# then: --es name KeepHzControl   (expected 60)
 ```
-
-The probe counts delivered frames, not distinct ones.

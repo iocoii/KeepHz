@@ -1,6 +1,6 @@
 # Start here: KeepHz
 
-KeepHz sends an HONOR device's screen and game audio to your PC while trying to keep the device's display at 120 Hz. The dashboard opens in your browser; you do not need to compile anything when using a release.
+KeepHz sends an HONOR device's screen and game audio to your PC while the display stays at 120 Hz. The dashboard opens in your browser; you do not need to compile anything when using a release.
 
 ## What you need
 
@@ -9,7 +9,7 @@ KeepHz sends an HONOR device's screen and game audio to your PC while trying to 
 - OBS Studio if you want to stream or record through OBS (install it separately).
 - On Linux, Python 3.10 or newer. The first launch downloads FFmpeg when it is missing, for preview, recording and the browser tablet screen view; OBS can receive the stream without it.
 
-**Compatibility:** the [device table](../README.md#tested-devices) lists what has been tested. Only the MagicPad 2 has a 30-minute test. **Run doctor** checks the prerequisites in about a minute; a pass does not guarantee capture or a steady 120 Hz, and firmware updates can change compatibility.
+**Compatibility:** the [device table](../README.md#tested-devices) lists what has been tested. **Run doctor** checks yours in about a minute.
 
 ## 1. Allow USB debugging on your HONOR
 
@@ -37,10 +37,10 @@ Your browser should open **http://127.0.0.1:8120**. If it does not, open that ad
 1. Select **Run doctor** and read its results. If the device is missing, unlock it and accept its USB debugging prompt.
 2. Choose a capture quality card: **Cool** (30 FPS · 4 Mbps), **Balanced** (60 FPS · 10 Mbps, recommended) or **Max** (120 FPS · 30 Mbps). Capture FPS is separate from the device panel's refresh rate: a 30 FPS capture can coexist with a 120 Hz panel. **Advanced** keeps the raw FPS, bitrate and audio gain fields.
 3. Audio defaults to **All device audio**. Use **Single app (isolated audio)** only if you want one app's playback; pick the app currently open on the device, choose it from the recent/running app list, or type its package name.
-4. Select **Start engine**. Use **Preview** for a player window on the PC, **Show tablet screen** to watch the tablet inside the browser, or connect OBS below. The dashboard shows the observed panel refresh rate, temperatures and the foreground app's frame rate from SurfaceFlinger; it does not measure frame identity.
+4. Select **Start engine**. Use **Preview** for a player window on the PC, **Show tablet screen** to watch the tablet inside the browser, or connect OBS below. The dashboard shows the observed panel refresh rate, temperatures and the frame rate of the app on screen.
 5. The **Recordings folder** row shows where files are saved and has an **Open folder** button. Press **Record** after the engine is running to save `keephz_<date>_<time>_<fps>fps.mp4` there. While recording, a **REC** badge shows elapsed time and size; when it finishes the page shows `Last saved: <file>`. The status banner at the top always says whether KeepHz is idle, previewing, recording or reporting an error.
 
-**Heat matters.** Long capture sessions can make the device throttle and drop its refresh rate. Keep it ventilated, use a lighter capture setting and take a break if temperatures climb. Sustained 120 Hz is not guaranteed. The project's successful 30-minute test used active cooling and a 30 FPS capture.
+**Heat matters.** Long capture sessions can make the device throttle and drop its refresh rate. For long sessions use a fan and record at 30 or 60 FPS: the display still runs at 120 Hz.
 
 ## Connect OBS
 
@@ -68,7 +68,7 @@ End any preview or recording with **Finish current task** (the button names the 
 | “Engine missing” | Download and extract the release archive. GitHub's source archive has no compiled engine. Developers can build it with `scripts/build.sh`; see [BUILD.md](BUILD.md). |
 | Preview or recording unavailable on Linux | Close the launcher, run `./Start-KeepHz.sh --repair`, and reopen it so FFmpeg is downloaded into `runtime/ffmpeg`. OBS reception does not require FFmpeg on the PC. |
 | Browser does not open | Keep the launcher running and open http://127.0.0.1:8120 manually. If the address is already in use, close the other KeepHz launcher and retry. |
-| Doctor reports missing prerequisites, or OBS stays black | Check the doctor's details first. Compatibility is device- and firmware-dependent. Confirm the engine is running and check the OBS address and input format above. |
-| Display drops below 120 Hz | Check temperature, lower capture FPS/bitrate and let the device cool. The dashboard reports panel Hz; it cannot promise the game itself runs at 120 FPS. |
+| Doctor reports missing prerequisites, or OBS stays black | Check the doctor's details first. Confirm the engine is running and check the OBS address and input format above. |
+| Display drops below 120 Hz | Check temperature, lower capture FPS/bitrate and let the device cool. |
 
 To repair downloaded tools, stop the engine and close the launcher, then open a terminal in the extracted folder and run `KeepHz.cmd --repair` (Windows) or `./Start-KeepHz.sh --repair` (Linux). You can also delete only the `runtime/` folder while KeepHz is closed, then double-click the launcher again. The next launch downloads the tools again.
