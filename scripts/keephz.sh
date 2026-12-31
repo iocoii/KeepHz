@@ -205,7 +205,7 @@ EOF
     fi
 
     # 4. Stop any previous instance.
-    $ADB shell "pkill -f com.honor.bypass.KeepHz" >/dev/null 2>&1 || true
+    $ADB shell "pkill -f it.keephz.engine.KeepHz" >/dev/null 2>&1 || true
     sleep 0.5
 
     # 5. Push DEX & Forward TCP Ports
@@ -237,12 +237,12 @@ EOF
     # DETACH=1 (default) starts the engine under setsid+nohup, with its log on the device:
     # closing the terminal would otherwise kill it together with the adb shell session.
     if [ "${DETACH:-1}" = "1" ]; then
-        $ADB shell "sh -c 'CLASSPATH=/data/local/tmp/keephz.jar setsid nohup app_process /data/local/tmp com.honor.bypass.KeepHz $PORT $WIDTH $HEIGHT $FPS $BITRATE $OBS_PORT $AUDIO_UID $AUDIO_COMP_US $AUDIO_GAIN_DB${WIRELESS_ARGS:- - 0} $MODE $BYPASS $VD_REFRESH </dev/null >/data/local/tmp/keephz.log 2>&1 &'" >/dev/null 2>&1 || true
+        $ADB shell "sh -c 'CLASSPATH=/data/local/tmp/keephz.jar setsid nohup app_process /data/local/tmp it.keephz.engine.KeepHz $PORT $WIDTH $HEIGHT $FPS $BITRATE $OBS_PORT $AUDIO_UID $AUDIO_COMP_US $AUDIO_GAIN_DB${WIRELESS_ARGS:- - 0} $MODE $BYPASS $VD_REFRESH </dev/null >/data/local/tmp/keephz.log 2>&1 &'" >/dev/null 2>&1 || true
         sleep 3
         $ADB shell "tail -c 400000 /data/local/tmp/keephz.log" > "$REPO_ROOT/logs/keephz.log" 2>/dev/null || true
         echo "detached" > "$REPO_ROOT/logs/stream_server.pid"
     else
-        $ADB shell "CLASSPATH=/data/local/tmp/keephz.jar app_process /data/local/tmp com.honor.bypass.KeepHz $PORT $WIDTH $HEIGHT $FPS $BITRATE $OBS_PORT $AUDIO_UID $AUDIO_COMP_US $AUDIO_GAIN_DB${WIRELESS_ARGS:- - 0} $MODE $BYPASS $VD_REFRESH" > "$REPO_ROOT/logs/keephz.log" 2>&1 &
+        $ADB shell "CLASSPATH=/data/local/tmp/keephz.jar app_process /data/local/tmp it.keephz.engine.KeepHz $PORT $WIDTH $HEIGHT $FPS $BITRATE $OBS_PORT $AUDIO_UID $AUDIO_COMP_US $AUDIO_GAIN_DB${WIRELESS_ARGS:- - 0} $MODE $BYPASS $VD_REFRESH" > "$REPO_ROOT/logs/keephz.log" 2>&1 &
         STREAM_PID=$!
         echo "$STREAM_PID" > "$REPO_ROOT/logs/stream_server.pid"
     fi
@@ -296,7 +296,7 @@ cmd_obs() {
     fi
 
     # Ensure engine is running
-    if ! $ADB shell "ps -ef | grep -v grep | grep -q 'com.honor.bypass.KeepHz'" 2>/dev/null; then
+    if ! $ADB shell "ps -ef | grep -v grep | grep -q 'it.keephz.engine.KeepHz'" 2>/dev/null; then
         cmd_start "$FPS"
     fi
 
@@ -449,7 +449,7 @@ cmd_status() {
 
 cmd_stop() {
     echo "[*] Stopping KeepHz engine..."
-    $ADB shell "pkill -f com.honor.bypass.KeepHz" >/dev/null 2>&1 || true
+    $ADB shell "pkill -f it.keephz.engine.KeepHz" >/dev/null 2>&1 || true
     if [ -f "$REPO_ROOT/logs/stream_server.pid" ]; then
         kill "$(cat "$REPO_ROOT/logs/stream_server.pid")" >/dev/null 2>&1 || true
         rm -f "$REPO_ROOT/logs/stream_server.pid"

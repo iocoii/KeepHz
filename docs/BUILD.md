@@ -32,7 +32,7 @@ python3 -m pytest -q tests/python
 ## Release archives
 
 ```bash
-bash packaging/make-dist.sh v1.1.0      # into dist/release/
+bash packaging/make-dist.sh v1.2.0      # into dist/release/
 ```
 
 The archives contain only the files listed in `packaging/make_dist.py`. adb, FFmpeg and Python for Windows are downloaded at first launch from the addresses in `packaging/runtime-manifest.json`, and used only if their SHA-256 matches. To change a version, edit its URL, clear its hash and run `python3 packaging/update-runtime-manifest.py`.

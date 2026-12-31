@@ -17,6 +17,8 @@ Start recording on an HONOR phone or tablet and MagicOS drops the screen from 12
 ## What you get
 
 - **The game stays at its own speed.** You choose what goes in the file: 30 to 120 FPS, 720p to native, bitrate, H.265 or H.264, sound from everything, one app or nothing.
+- **Save only the best moments.** KeepHz remembers the last seconds, as many as you choose, and a button in the notifications saves them.
+- **Add your voice** to the same video, with the microphone.
 - **You see the real refresh rate.** The big number is the panel, read while you record. Every drop leaves a mark.
 - **You know if it stops.** If the video stops being saved, the phone vibrates and tells you.
 

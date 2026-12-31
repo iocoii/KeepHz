@@ -38,7 +38,7 @@ elif args and args[0] == "shell" and "__RECENTS__" in " ".join(args):
     print("__PROCS__")
     print("NAME")
     print("com.example.game")
-    print("com.honor.bypass.KeepHz")
+    print("it.keephz.engine.KeepHz")
     print("__END__")
 elif args and args[0] == "shell" and "__SF__" in " ".join(args):
     if state == "broken-probe":
@@ -55,7 +55,7 @@ elif args and args[0] == "shell" and "__SF__" in " ".join(args):
             "CURRENT": "-850000",
             "VOLTAGE": "3798000",
             "TOP": "topResumedActivity=ActivityRecord{42 u0 com.activision.callofduty.shooter/.MainActivity t7}",
-            "PS": "ARGS\n/system/bin/app_process / com.honor.bypass.KeepHz\n",
+            "PS": "ARGS\n/system/bin/app_process / it.keephz.engine.KeepHz\n",
         })
     sections.update({
         "SF": "unavailable" if state == "fallback" else (snapshot / "dumpsys_surfaceflinger.txt").read_text(),

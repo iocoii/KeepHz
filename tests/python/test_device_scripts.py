@@ -210,7 +210,7 @@ elif len(args) >= 2 and args[0] == "shell" and "dumpsys SurfaceFlinger" in args[
     calls = [json.loads(line) for line in Path(env["MOCK_LOG"]).read_text().splitlines()]
     launch = next(call[1] for call in calls
                   if len(call) > 1 and call[0] == "shell" and "app_process" in call[1]
-                  and "com.honor.bypass.KeepHz" in call[1])
-    arguments = launch.split("com.honor.bypass.KeepHz ", 1)[1].split()
+                  and "it.keephz.engine.KeepHz" in call[1])
+    arguments = launch.split("it.keephz.engine.KeepHz ", 1)[1].split()
     # videoPort width height fps bitrate obsPort uid audioCompUs gain
     assert arguments[5:8] == ["12347", expected_uid, "0"]

@@ -6,7 +6,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO_ROOT" || exit 2
 OUT=/tmp/mux-contract-classes
 rm -rf "$OUT"; mkdir -p "$OUT"
-if ! javac -d "$OUT" src/com/honor/bypass/MpegTsMuxer.java tests/mux/MuxerContractTest.java 2>/tmp/mux-contract-javac.log; then
+if ! javac -d "$OUT" src/it/keephz/engine/MpegTsMuxer.java tests/mux/MuxerContractTest.java 2>/tmp/mux-contract-javac.log; then
   echo "[-] compilation failed:"; sed 's/^/    /' /tmp/mux-contract-javac.log | head -20; exit 2
 fi
 java -cp "$OUT" MuxerContractTest; rc=$?

@@ -8,6 +8,7 @@ import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.*;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
@@ -35,6 +36,8 @@ final class Monitor implements Runnable {
     private long sessionStartedMs, lastTickMs, criticalSinceMs;
     private double duration, high, observed, peak = Double.NaN;
     private boolean sessionActive;
+    private int lowSetting = -1;
+    private double lowest;
 
     static synchronized Monitor get(Context c) {
         if (instance == null) {
@@ -58,8 +61,16 @@ final class Monitor implements Runnable {
         log("Automatic thermal stop " + (on ? "enabled" : "disabled"));
     }
 
+    /** Settings > Display > Screen refresh rate on MagicOS: 0 Standard, 1 High, 2 Dynamic, 3 Medium (tablets); -1 when the system does not say. */
+    int refreshSetting() {
+        try { return Settings.Secure.getInt(c.getContentResolver(), "hw_screen_freq", -1); }
+        catch (SecurityException e) { return -1; }
+    }
+
     synchronized void sessionStart() {
         sessionActive = true;
+        lowSetting = -1;
+        lowest = 0;
         sessionStartedMs = System.currentTimeMillis();
         lastTickMs = SystemClock.elapsedRealtime();
         duration = high = observed = 0;
@@ -112,6 +123,10 @@ final class Monitor implements Runnable {
             duration += dt;
             observed += dt;
             if (hz >= 119) high += dt;
+            else {
+                lowSetting = refreshSetting();
+                lowest = lowest == 0 ? hz : Math.min(lowest, hz);
+            }
             if (!Double.isNaN(temp)) peak = Double.isNaN(peak) ? temp : Math.max(peak, temp);
             rows.add(new JSONObject(s.toString()).put("elapsed_s", Math.round(duration * 10) / 10.0));
         }
@@ -138,7 +153,7 @@ final class Monitor implements Runnable {
     synchronized JSONObject state() throws Exception {
         JSONObject recording = RecorderService.snapshot();
         JSONObject session = new JSONObject().put("active", sessionActive)
-                .put("duration_s", duration).put("high_hz_s", high).put("observed_s", observed)
+                .put("duration_s", duration).put("high_hz_s", high).put("observed_s", observed).put("refresh_setting", lowSetting).put("lowest_hz", lowest)
                 .put("unknown_s", Math.max(0, duration - observed));
         if (sessionStartedMs > 0) session.put("started_at", sessionStartedMs / 1000);
         if (duration > 0) session.put("percent_120", 100 * high / duration);

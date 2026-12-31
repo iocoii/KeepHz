@@ -170,7 +170,7 @@ def test_real_cli_server_with_fake_adb_api_sse_security_and_reconnection(running
         {"package": "com.activision.callofduty.shooter", "label": None},
         {"package": "com.example.game", "label": None},
         {"package": "com.example.other", "label": None},
-        {"package": "com.honor.bypass.KeepHz", "label": None},
+        {"package": "it.keephz.engine.KeepHz", "label": None},
     ]})
     assert request(port, "/../server.py")[0] == 404
     assert request(port, "/api/status", headers={"Host": "evil.example"})[0] == 403

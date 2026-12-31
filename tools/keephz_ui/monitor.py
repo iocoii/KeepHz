@@ -228,7 +228,7 @@ def parse_sample(raw: str, display: str = '') -> dict:
     foreground = re.search(r'\b([\w.]+)/(?:[\w.$]+)', sections.get('TOP', ''))
     ps = sections.get('PS', '')
     # Empty/denied ps is unknown, never proof that capture stopped.
-    running = bool(re.search(r'(?:^|\s)com\.honor\.bypass\.KeepHz(?:\s|$)', ps)) if ps.strip() and 'denied' not in ps.lower() and 'bad ' not in ps.lower() else None
+    running = bool(re.search(r'(?:^|\s)it\.keephz\.engine\.KeepHz(?:\s|$)', ps)) if ps.strip() and 'denied' not in ps.lower() and 'bad ' not in ps.lower() else None
     metrics = engine_metrics(sections.get('LOG', ''))
     if running is False:
         metrics = dict.fromkeys(metrics)

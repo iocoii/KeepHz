@@ -32,4 +32,4 @@ Android gives a capture 60 images per second unless you ask for more, even with 
 
 ## Sound
 
-The Android app uses the normal Android playback capture. The PC version uses the same method as scrcpy. Both record what the device plays, never the microphone.
+The Android app uses the normal Android playback capture. The PC version uses the same method as scrcpy. Both record what the device plays. The microphone is used only by the app, and only if you turn on "Add my voice".

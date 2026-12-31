@@ -65,12 +65,12 @@ echo "[*] Using d8: $D8_BIN"
 BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/keephz_build.XXXXXX")"
 trap 'rm -rf "$BUILD_DIR"' EXIT
 
-SOURCES=("$REPO_ROOT"/src/com/honor/bypass/*.java)
+SOURCES=("$REPO_ROOT"/src/it/keephz/engine/*.java)
 echo "[*] Compiling ${#SOURCES[@]} Java source files..."
 javac -nowarn -cp "$ANDROID_JAR" -d "$BUILD_DIR" "${SOURCES[@]}"
 
 echo "[*] Converting bytecode to DEX..."
-"$D8_BIN" --lib "$ANDROID_JAR" "$BUILD_DIR"/com/honor/bypass/*.class --output "$BUILD_DIR/"
+"$D8_BIN" --lib "$ANDROID_JAR" "$BUILD_DIR"/it/keephz/engine/*.class --output "$BUILD_DIR/"
 
 echo "[*] Packaging DEX into tools/keephz.jar..."
 mkdir -p "$REPO_ROOT/tools"

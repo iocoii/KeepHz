@@ -54,7 +54,7 @@ def test_current_hal_temperatures_and_latest_client_log():
         THERMAL=(directory / "dumpsys_thermalservice.txt").read_text(),
         BATTERY="temperature: 333",
         TOP="mResumedActivity: ActivityRecord{1 u0 com.example.game/.Main t1}",
-        PS="ARGS\napp_process / com.honor.bypass.KeepHz 120\n",
+        PS="ARGS\napp_process / it.keephz.engine.KeepHz 120\n",
         LOG="Clients: raw=0 unified=1\nClients: raw=2 unified=3"))
     assert sample["skin_c"] == 35.689  # Cached 32.817 is stale.
     assert sample["battery_c"] == 32.0
@@ -74,7 +74,7 @@ def test_unknown_measurements_and_battery_fallback():
     assert sample["engine_running"] is None
     assert sample["clients"] is None
     assert parse_sample(probe(PS="ARGS\n/system/bin/surfaceflinger"))["engine_running"] is False
-    assert parse_sample(probe(PS="app_process / com.honor.bypass.KeepHzExtra"))["engine_running"] is False
+    assert parse_sample(probe(PS="app_process / it.keephz.engine.KeepHzExtra"))["engine_running"] is False
 
 
 def test_malformed_temperatures_do_not_stop_monitoring():
@@ -341,7 +341,7 @@ def test_adb_fast_poll_reuses_slow_measurements_and_invalidates_on_reconnect(mon
         if '__THERMAL__' in command:
             data.update(THERMAL=(FIXTURES / 'ui_thermal_hal.txt').read_text(),
                         TOP='mResumedActivity: ActivityRecord{1 u0 com.example.game/.Main t1}',
-                        PS='app_process / com.honor.bypass.KeepHz')
+                        PS='app_process / it.keephz.engine.KeepHz')
         return probe(**data)
 
     monkeypatch.setattr(adb, 'run', run)
@@ -409,9 +409,9 @@ def test_parse_apps_reads_recent_tasks_and_running_processes_in_order():
                 "  intent={act=android.intent.action.MAIN cmp=com.example.game/.MainActivity}\n"
                 "* Recent #1: Task{def #7 type=standard A=10100:com.example.other U=0 visible=false}\n"
                 "  intent={act=android.intent.action.MAIN cmp=com.example.other/.Main}\n",
-        PROCS="NAME\ncom.example.game\ncom.example.running\ncom.honor.bypass.KeepHz\nnot a package\n")
+        PROCS="NAME\ncom.example.game\ncom.example.running\nit.keephz.engine.KeepHz\nnot a package\n")
     assert parse_apps(raw) == ["com.example.game", "com.example.other", "com.example.running",
-                               "com.honor.bypass.KeepHz"]
+                               "it.keephz.engine.KeepHz"]
     assert parse_apps(probe(RECENTS="", PROCS="")) == []
     assert parse_apps("malformed") == []
 

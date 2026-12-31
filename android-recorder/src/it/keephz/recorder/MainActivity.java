@@ -1,7 +1,9 @@
 package it.keephz.recorder;
 
 import android.Manifest;
+import android.app.NotificationManager;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.AppOpsManager;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
@@ -37,6 +39,7 @@ public class MainActivity extends Activity {
     private static final int PERMS = 1, CONSENT = 2;
     private WebView web;
     private JSONObject pending;
+    private boolean fromSettings;
     private JSONObject doctor = new JSONObject();
 
     @Override public void onCreate(Bundle b) {
@@ -67,12 +70,38 @@ public class MainActivity extends Activity {
 
     // The page must not cost the game anything while it is not on screen.
     @Override protected void onPause() { web.onPause(); web.pauseTimers(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); }
+    @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers();
+        if (!fromSettings) return;
+        fromSettings = false;
+        if (pending == null) return;
+        if (audioAllowed()) askConsent(); else audioRefused();
+    }
+
+    private boolean audioAllowed() { return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
+
+    private boolean wantsAudio() { return pending.optBoolean("audio", true) || pending.optBoolean("voice"); }
+
+    /** Android stops showing its question after two refusals: say what it is for, and offer the way out. */
+    private void audioRefused() {
+        boolean canAsk = shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO);
+        new AlertDialog.Builder(this).setTitle("Record the sound too?")
+                .setMessage("To record the sound of games and videos, Android asks for the microphone permission. KeepHz listens to the microphone only if you turn on Add my voice."
+                        + (canAsk ? "" : "\n\nIn the settings, tap Permissions > Microphone > Allow, then come back here."))
+                .setPositiveButton(canAsk ? "Allow" : "Open settings", (d, w) -> {
+                    if (canAsk) { askPermissions(); return; }
+                    fromSettings = true;
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+                })
+                .setNegativeButton("Record without sound", (d, w) -> {
+                    try { pending.put("audio", false).put("voice", false); } catch (org.json.JSONException impossible) { return; }
+                    askConsent();
+                })
+                .setOnCancelListener(d -> pending = null).show();
+    }
 
     private void askPermissions() {
         List<String> missing = new ArrayList<>();
-        boolean audio = pending.optBoolean("audio", true);
-        if (audio && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+        if (wantsAudio() && !audioAllowed())
             missing.add(Manifest.permission.RECORD_AUDIO);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             missing.add(Manifest.permission.POST_NOTIFICATIONS);
@@ -83,15 +112,21 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
         // Android may have recreated the page while the question was open: the choices are gone, ask again.
         if (code != PERMS || pending == null) return;
-        if (!pending.optBoolean("audio", true) || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) askConsent();
-        else {
-            pending = null;
-            Monitor.log("Audio permission refused: recording not started");
-            Toast.makeText(this, "Not recording: allow audio, or turn Sound off", Toast.LENGTH_LONG).show();
-        }
+        if (!wantsAudio() || audioAllowed()) askConsent();
+        else audioRefused();
     }
 
     private void askConsent() {
+        // The button that saves a clip lives in the notification: without it this mode cannot work.
+        if (pending.optInt("clip", 0) > 0 && !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
+            pending = null;
+            new AlertDialog.Builder(this).setTitle("Turn on notifications")
+                    .setMessage("The Save clip button is in the KeepHz notification. Allow notifications, then press Record again.")
+                    .setPositiveButton("Open settings", (d, w) -> startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())))
+                    .setNegativeButton("Not now", null).show();
+            return;
+        }
         MediaProjectionManager m = getSystemService(MediaProjectionManager.class);
         startActivityForResult(Build.VERSION.SDK_INT >= 34
                 ? m.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
@@ -107,8 +142,8 @@ public class MainActivity extends Activity {
                 .putExtra("result", result).putExtra("data", data)
                 .putExtra("fps", pending.optInt("fps", 60)).putExtra("bitrate", pending.optInt("bitrate", 10_000_000))
                 .putExtra("gain", pending.optDouble("audio_gain_db", 0)).putExtra("height", pending.optInt("height", 1080))
-                .putExtra("split", pending.optInt("split", 0))
-                .putExtra("audio", pending.optBoolean("audio", true)).putExtra("codec", pending.optString("codec", "hevc"));
+                .putExtra("split", pending.optInt("split", 0)).putExtra("clip", pending.optInt("clip", 0))
+                .putExtra("audio", pending.optBoolean("audio", true)).putExtra("voice", pending.optBoolean("voice")).putExtra("codec", pending.optString("codec", "hevc"));
         String pkg = pending.optString("game_package");
         if (!pkg.isEmpty()) {
             try { i.putExtra("uid", getPackageManager().getApplicationInfo(pkg, 0).uid); }
@@ -160,6 +195,9 @@ public class MainActivity extends Activity {
         float top = 0;
         for (Display.Mode m : d.getSupportedModes()) top = Math.max(top, m.getRefreshRate());
         row(rows, "120 Hz panel", top >= 119 ? "OK" : "MISSING", "Highest mode offered to apps: " + Math.round(top) + " Hz");
+        int setting = Monitor.get(this).refreshSetting();
+        if (setting >= 0 && setting <= 3) row(rows, "Screen refresh rate", setting == 1 ? "OK" : "MISSING",
+                "Set to " + new String[] {"Standard", "High", "Dynamic", "Medium"}[setting] + (setting == 1 ? "" : ". Choose High in Settings > Display"));
         DisplayMetrics m = new DisplayMetrics();
         d.getRealMetrics(m);
         int longSide = Math.max(m.widthPixels, m.heightPixels), shortSide = Math.min(m.widthPixels, m.heightPixels);
@@ -171,12 +209,12 @@ public class MainActivity extends Activity {
             encodes |= info.getCapabilitiesForType(type).getVideoCapabilities().areSizeAndRateSupported(w, h, fps);
         }
         row(rows, "avc".equals(codec) ? "H.264 encoder" : "H.265 encoder", encodes ? "OK" : "UNKNOWN", w + "×" + h + " at " + fps + " FPS" + (encodes ? "" : " is not declared by any encoder"));
-        boolean audio = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        boolean audio = audioAllowed();
         row(rows, "Audio permission", audio ? "OK" : "MISSING", audio ? "Granted" : "Asked when you press Record");
         long free = RecorderService.freeSpace(this);
         row(rows, "Free space", free > 2e9 ? "OK" : "MISSING", String.format(Locale.US, "%.1f GB", free / 1e9));
         String chip = Build.VERSION.SDK_INT >= 31 ? Build.SOC_MODEL : Build.HARDWARE;
-        row(rows, "Chip", "SM8635".equals(chip) ? "OK" : "UNKNOWN", chip + ("SM8635".equals(chip) ? ", tested" : ", not tested with the app"));
+        row(rows, "Chip", "OK", chip);
         JSONObject s = Monitor.get(this).state().getJSONObject("session");
         row(rows, "Held 120 Hz while recording", !s.has("percent_120") ? "UNKNOWN" : s.getDouble("percent_120") > 95 ? "OK" : "MISSING",
                 s.has("percent_120") ? String.format(Locale.US, "%.1f%% of the last recording", s.getDouble("percent_120")) : "Record once to find out");

@@ -159,7 +159,7 @@ function Start-Engine {
     }
     Invoke-Device 'service call AGPService 154 i32 120' | Out-Null
 
-    Invoke-Device 'pkill -f com.honor.bypass.KeepHz' | Out-Null
+    Invoke-Device 'pkill -f it.keephz.engine.KeepHz' | Out-Null
     Start-Sleep -Milliseconds 500
 
     Write-Step '*' 'pushing engine to tablet...'
@@ -177,7 +177,7 @@ function Start-Engine {
     }
     Write-Step '*' ("playback audio filter UID: $uid (-1 = capture every playing app)")
 
-    $deviceCmd = "CLASSPATH=/data/local/tmp/keephz.jar app_process /data/local/tmp com.honor.bypass.KeepHz " +
+    $deviceCmd = "CLASSPATH=/data/local/tmp/keephz.jar app_process /data/local/tmp it.keephz.engine.KeepHz " +
                  "$Port $Width $Height $Fps $Bitrate $ObsPort $uid $AudioCompUs $AudioGainDb"
     Write-Step '*' 'launching capture engine...'
     $engine = Start-Process -FilePath $script:Adb `
@@ -234,7 +234,7 @@ function Stop-Engine {
     $script:Adb = Resolve-Adb
     if (-not $script:Adb) { Write-Bad 'adb.exe not found'; exit 1 }
     Write-Step '*' 'stopping engine and player...'
-    Invoke-Device 'pkill -9 -f com.honor.bypass.KeepHz' | Out-Null
+    Invoke-Device 'pkill -9 -f it.keephz.engine.KeepHz' | Out-Null
     if (Test-Path $PidFile) {
         $old = (Get-Content $PidFile | Select-Object -First 1)
         if ($old) { Stop-Process -Id ([int]$old) -Force -ErrorAction SilentlyContinue }
@@ -251,8 +251,11 @@ function Stop-Engine {
         Get-Content $Backup | ForEach-Object {
             if ($_ -match '^(\w+)=(.*)$') { $saved[$Matches[1]] = $Matches[2] }
         }
-        Invoke-Device ("settings put system peak_refresh_rate {0}" -f $(if ($saved['peak_refresh_rate']) { $saved['peak_refresh_rate'] } else { 120 })) | Out-Null
-        Invoke-Device ("settings put system min_refresh_rate {0}" -f $(if ($saved['min_refresh_rate']) { $saved['min_refresh_rate'] } else { 120 })) | Out-Null
+        foreach ($key in 'peak_refresh_rate', 'min_refresh_rate') {
+            # "null" means the device had no value of its own: leave it without one.
+            if ($saved[$key] -and $saved[$key] -ne 'null') { Invoke-Device "settings put system $key $($saved[$key])" | Out-Null }
+            else { Invoke-Device "settings delete system $key" | Out-Null }
+        }
     }
     foreach ($pkg in 'com.hihonor.android.hnaps', 'com.hihonor.iaware', 'com.hihonor.awareness') {
         Invoke-Device "cmd package install-existing $pkg" | Out-Null

@@ -5,15 +5,15 @@
   let state = null;
   let feedbackTimer = null;
   let lastLogKey = "";
-  // Without the bridge (desktop preview) a fake one drives the same screens; #ok and #stalled.
+  // Without the bridge (desktop preview) a fake one drives the same screens; #ok, #stalled and #dynamic.
   const bridge = window.Android || (() => {
     const demo = location.hash.slice(1);
     const now = () => Date.now() / 1000;
     const history = Array.from({length: 600}, (_, i) => ({timestamp: now() - 600 + i, hz: 120, battery_c: 33 + i / 150, capture_fps: i > 300 ? 60 : undefined, engine_running: i > 300}));
     return { request: (path) => path !== "status" ? "{}" : JSON.stringify({
       sample: {timestamp: now(), hz: 120, battery_c: 37, thermal_label: "None", engine_running: !!demo, capture_fps: demo ? 60 : undefined, video_mbps: demo ? 9.8 : undefined, audio_lag_ms: demo ? 12 : undefined, battery_percent: 71, charging: false, power_w: 6.4},
-      history, recording: demo ? {active: true, health: demo, elapsed_s: 754, size_bytes: 1.52e9, file: "keephz_20261226_003000_60fps.mp4", level: 46} : {active: false},
-      session: demo ? {active: true, started_at: 1, percent_120: 100, duration_s: 754, high_hz_s: 754, observed_s: 754, peak_temperature_c: 37.4} : {},
+      history, recording: demo ? {active: true, health: demo === "dynamic" ? "ok" : demo, elapsed_s: 754, size_bytes: 1.52e9, file: "keephz_20261226_003000_60fps.mp4", level: 46} : {active: false},
+      session: demo ? {active: true, started_at: 1, percent_120: demo === "dynamic" ? 17.2 : 100, refresh_setting: demo === "dynamic" ? 2 : 1, lowest_hz: 60, duration_s: 754, high_hz_s: demo === "dynamic" ? 130 : 754, observed_s: 754, peak_temperature_c: 37.4} : {},
       thermal: {level: "normal", limit_c: 46, hold_seconds: 20}, device: {model: "ROD2-W09", magicos: "10.0", soc: "SM8635"}, logs: [], free_bytes: 9e10}) };
   })();
   const finite = (value) => typeof value === "number" && Number.isFinite(value);
@@ -80,6 +80,10 @@
     if (active && recording.health === "ok") {
       kind = "record"; title = "Recording";
       detail = "Verified: the file is growing.";
+      if (recording.clip_seconds) {
+        title = "Ready for a clip";
+        detail = `Tap Save clip in the notifications to keep the last ${recording.clip_seconds} seconds. ${recording.clips || 0} saved.`;
+      }
     } else if (active && recording.health === "stalled") {
       kind = "error"; title = "NOT recording";
       detail = "Nothing is being written. Finish and start again.";
@@ -98,7 +102,7 @@
     $("record-button").hidden = active;
     $("cancel-button").hidden = !active;
     $("capture-settings").disabled = active;
-    text("engine-state", !active ? "Not recording" : recording.health === "ok" ? "Writing to disk" : recording.health === "stalled" ? "Not writing" : "Starting");
+    text("engine-state", !active ? "Not recording" : recording.health === "ok" ? (recording.clip_seconds ? "Keeping the last seconds" : "Writing to disk") : recording.health === "stalled" ? "Not writing" : "Starting");
     $("engine-dot").className = `dot${active && recording.health === "ok" ? " running" : ""}`;
     text("control-state", active ? recording.resolution || "" : "");
     $("rec-badge").hidden = !active;
@@ -129,6 +133,17 @@
     text("auto-stop-hint", `Ends the recording after ${thermal.hold_seconds || 20} seconds at ${thermal.limit_c || 46} °C on the battery, or at Severe thermal status.`);
   }
 
+  // Why the panel was not at 120 Hz, when the display setting explains it.
+  function rateHint(session) {
+    const where = "Settings > Display > Screen refresh rate";
+    const lists = parseInt(((state.device || {}).magicos || "").replace(/^MagicOS_/, ""), 10) >= 11;
+    if (session.refresh_setting === 2) return `Your screen is on Dynamic, so it slows down when nothing moves. To stay at 120 Hz, choose High in ${where}.`;
+    if (session.refresh_setting === 0) return `Your screen is on Standard, which is 60 Hz. To record at 120 Hz, choose High in ${where}.`;
+    if (session.refresh_setting === 3) return `Your screen is on Medium, which can stay below 120 Hz. Choose High in ${where}.`;
+    if (session.refresh_setting === 1 && session.lowest_hz < 61 && lists) return `Some apps stay at 60 Hz until you turn them on in ${where} > Manage apps using high refresh rate.`;
+    return "";
+  }
+
   function renderSession() {
     const session = state.session || {};
     text("session-status", session.active ? "recording" : session.started_at ? "last session" : "no session yet");
@@ -136,6 +151,9 @@
     text("session-duration", duration(session.duration_s));
     text("peak-temp", temperature(session.peak_temperature_c));
     text("session-coverage", `Measured ${seconds(session.observed_s)} s · At ≥119 Hz ${seconds(session.high_hz_s)} s`);
+    const hint = session.duration_s >= 3 && session.percent_120 < 95 ? rateHint(session) : "";
+    text("rate-hint", hint);
+    $("rate-hint").hidden = !hint;
     $("export-button").disabled = !session.started_at;
   }
 
@@ -240,12 +258,21 @@
   }
 
   const settings = () => ({ fps: Number(choice("fps")), bitrate: Number($("bitrate").value), height: Number(choice("height")), codec: choice("codec") });
+  const clipSeconds = () => Number(choice("clip") === "custom" ? $("clip-seconds").value : choice("clip"));
+  // The clip waits in memory, at most 400 MB: the same sum as RecorderService.
+  const longestClip = () => Math.floor(4e8 / ((Number($("bitrate").value) + 192000) / 8 * 1.25)) - 3;
   function summary() {
     const { fps, bitrate, height } = settings();
     const sound = choice("audio-mode");
-    const gb = (bitrate + (sound === "off" ? 0 : 192000)) * 3600 / 8 / 1e9;
+    const voice = $("voice").checked;
+    const clips = choice("keep") === "clips";
+    const gb = (bitrate + (sound === "off" && !voice ? 0 : 192000)) * 3600 / 8 / 1e9;
     text("bitrate-value", `${bitrate / 1e6} Mbps`);
-    text("video-summary", `${height ? height + "p" : "Native resolution"} at ${fps} FPS, ${sound === "off" ? "no sound" : "with sound"}. About ${gb.toFixed(1)} GB per hour.`);
+    text("video-summary", `${height ? height + "p" : "Native resolution"} at ${fps} FPS, ${sound === "off" ? (voice ? "only your voice" : "no sound") : voice ? "with sound and your voice" : "with sound"}. ${clips ? `About ${Math.max(1, Math.round(gb * 1000 / 3600 * clipSeconds()))} MB per clip` : `About ${gb.toFixed(1)} GB per hour`}.`);
+    $("clip-options").hidden = !clips;
+    $("clip-custom").hidden = choice("clip") !== "custom";
+    text("clip-limit", `At this picture quality, up to ${longestClip()} seconds.`);
+    $("split-options").hidden = clips;
   }
   function syncAudioMode() {
     const sound = choice("audio-mode");
@@ -256,10 +283,10 @@
     const key = `${choice("fps")}:${$("bitrate").value}`;
     for (const preset of document.querySelectorAll("input[name=preset]")) preset.checked = preset.value === key;
   }
-  const RADIOS = ["audio-mode", "fps", "height", "split", "codec"];
-  const FIELDS = ["bitrate", "audio-gain", "game-package"];
+  const RADIOS = ["keep", "clip", "audio-mode", "fps", "height", "split", "codec"];
+  const FIELDS = ["bitrate", "audio-gain", "game-package", "clip-seconds"];
   function save() {
-    localStorage.setItem("settings", JSON.stringify(Object.fromEntries([...RADIOS.map((n) => [n, choice(n)]), ...FIELDS.map((n) => [n, $(n).value])])));
+    localStorage.setItem("settings", JSON.stringify(Object.fromEntries([...RADIOS.map((n) => [n, choice(n)]), ...FIELDS.map((n) => [n, $(n).value]), ["voice", $("voice").checked]])));
   }
   function load() {
     const saved = JSON.parse(localStorage.getItem("settings") || "{}");
@@ -268,6 +295,7 @@
       if (input) input.checked = true;
     }
     for (const name of FIELDS) if (saved[name] !== undefined) $(name).value = saved[name];
+    $("voice").checked = saved.voice === true;
     syncAudioMode(); syncPreset(); summary();
   }
 
@@ -279,7 +307,9 @@
     if (!Number.isInteger(bitrate) || bitrate < 1e6 || bitrate > 1e8) return feedback("Enter a bitrate from 1,000,000 to 100,000,000 bits per second.", true);
     if (!(gain >= -24 && gain <= 24)) return feedback("Enter an audio gain from -24 to +24 dB.", true);
     if (single && !app) return feedback("Choose an app, or switch to all device audio.", true);
-    request("record", { fps, bitrate, height, codec, audio: choice("audio-mode") !== "off", split: Number(choice("split")), audio_gain_db: gain, game_package: single ? app : "" });
+    const clips = choice("keep") === "clips";
+    if (clips && !(Number.isInteger(clipSeconds()) && clipSeconds() >= 5 && clipSeconds() <= longestClip())) return feedback(`Choose a clip from 5 to ${longestClip()} seconds, or lower the picture quality.`, true);
+    request("record", { fps, bitrate, height, codec, audio: choice("audio-mode") !== "off", voice: $("voice").checked, split: Number(choice("split")), clip: clips ? clipSeconds() : 0, audio_gain_db: gain, game_package: single ? app : "" });
   });
   $("cancel-button").addEventListener("click", () => { request("finish"); setTimeout(refresh, 300); });
   $("doctor-button").addEventListener("click", () => { try { request("doctor", settings()); refresh(); } catch (error) { feedback(error.message, true); } });

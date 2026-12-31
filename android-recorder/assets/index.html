@@ -47,6 +47,7 @@
             <div><dt>hottest so far</dt><dd id="peak-temp">—</dd></div>
           </dl>
         </div>
+        <p id="rate-hint" class="rate-hint" hidden></p>
         <div class="strip">
           <canvas id="refresh-strip" role="img" aria-label="Panel refresh rate over the last ten minutes"></canvas>
           <div class="strip-scale"><span>10 min ago</span><span id="strip-summary"></span><span>now</span></div>
@@ -66,6 +67,16 @@
         <h3>Your video</h3>
         <p class="hint">These settings only change the saved video. Your game keeps running at its own speed, up to 120 Hz.</p>
         <p id="video-summary" class="video-summary" role="status"></p>
+
+        <p class="label">What to keep</p>
+        <div class="segmented row"><label><input type="radio" name="keep" value="all" checked><span>Everything</span></label><label><input type="radio" name="keep" value="clips"><span>Best moments</span></label></div>
+        <div id="clip-options" hidden>
+          <p class="hint">For great plays. Press Record and play: KeepHz remembers only the last seconds. When something good happens, pull down the notifications and tap <strong>Save clip</strong>. It buzzes when the clip is saved and keeps going, so you can save as many as you like. The rest is never written.</p>
+          <p class="label">Length of a clip</p>
+          <div class="segmented row"><label><input type="radio" name="clip" value="15"><span>15 s</span></label><label><input type="radio" name="clip" value="30" checked><span>30 s</span></label><label><input type="radio" name="clip" value="60"><span>60 s</span></label><label><input type="radio" name="clip" value="custom"><span>Other</span></label></div>
+          <div id="clip-custom" hidden><label for="clip-seconds">Seconds to go back</label><input id="clip-seconds" type="number" min="5" step="1" value="45" inputmode="numeric"></div>
+          <p id="clip-limit" class="hint"></p>
+        </div>
 
         <div class="choices" role="radiogroup" aria-label="Quick choice">
           <label class="choice"><input type="radio" name="preset" value="30:4000000"><span class="choice-body"><strong>Light</strong><span class="density d30" aria-hidden="true"></span><span class="choice-rate">Video at 30 FPS · 4 Mbps</span><span class="choice-note">Smallest files, least heat</span></span></label>
@@ -91,13 +102,15 @@
           <div id="app-list" class="app-list" hidden></div>
           <p class="hint">Only this app is heard.</p>
         </div>
+        <label class="switch voice"><input id="voice" type="checkbox"><span>Add my voice</span></label>
+        <p class="hint">Records you with the microphone, in the same video. Without headphones, KeepHz filters out the game coming from the speakers.</p>
 
         <details class="advanced"><summary>Advanced</summary>
           <p class="label">Video format</p>
           <div class="segmented row"><label><input type="radio" name="codec" value="hevc" checked><span>H.265, smaller</span></label><label><input type="radio" name="codec" value="avc"><span>H.264, opens anywhere</span></label></div>
-          <p class="label">Start a new file every</p>
+          <div id="split-options"><p class="label">Start a new file every</p>
           <div class="segmented row"><label><input type="radio" name="split" value="5"><span>5 min</span></label><label><input type="radio" name="split" value="15"><span>15 min</span></label><label><input type="radio" name="split" value="30"><span>30 min</span></label><label><input type="radio" name="split" value="0" checked><span>Never</span></label></div>
-          <p class="hint">Recording goes on without a break. You just get more files.</p>
+          <p class="hint">Recording goes on without a break. You just get more files.</p></div>
           <label for="audio-gain">Volume boost, dB</label><input id="audio-gain" type="number" min="-24" max="24" step="0.5" value="0" inputmode="decimal"><p class="hint">−24 to +24. Raise it only if the recording is quiet.</p>
         </details>
       </fieldset>

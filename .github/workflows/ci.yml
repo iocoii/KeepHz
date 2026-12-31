@@ -51,6 +51,9 @@ jobs:
       - name: Run desktop JVM contracts
         run: ./tests/mux/run.sh
 
+      - name: Clip buffer tests
+        run: ./tests/clip/run.sh
+
   python:
     runs-on: ubuntu-latest
     steps:

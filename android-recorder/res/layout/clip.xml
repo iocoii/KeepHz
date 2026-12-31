@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification of "Best moments": the buttons are in the view itself, so they show even when it is collapsed. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+  <TextView android:id="@+id/note" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+      android:maxLines="2" android:ellipsize="end" android:textAppearance="@android:style/TextAppearance.Material.Notification"/>
+  <TextView android:id="@+id/finish" android:layout_width="wrap_content" android:layout_height="40dp" android:gravity="center" android:paddingStart="14dp" android:paddingEnd="14dp"
+      android:text="Finish" android:textAppearance="@android:style/TextAppearance.Material.Notification"/>
+  <TextView android:id="@+id/save" android:layout_width="wrap_content" android:layout_height="40dp" android:gravity="center" android:paddingStart="20dp" android:paddingEnd="20dp"
+      android:background="@drawable/save" android:text="Save clip" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
+</LinearLayout>
