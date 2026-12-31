@@ -506,7 +506,7 @@ cmd_relay() {
     fi
     echo "[*] This PC is reachable from the tablet at $(local_ip):${WIFI_PORT}"
     echo "[*] The engine must be started with:  $0 wifi <this ip> $FPS"
-    echo "[*] OBS/TikTok then keep using 127.0.0.1:${OBS_PORT} exactly as over USB."
+    echo "[*] OBS then keeps using 127.0.0.1:${OBS_PORT} exactly as over USB."
     exec "$PY" "$REPO_ROOT/tools/keephz_relay.py" \
         --listen-host "$BIND" --listen-port "$WIFI_PORT" --local-port "$OBS_PORT" ${RECORD_ARGS:-}
 }
@@ -553,7 +553,7 @@ cmd_config() {
     echo "  transport        : $TRANSPORT   (usb=adb forward | wifi=tablet dials PC | pull=PC dials tablet)"
     echo "  wireless target  : ${WIFI_HOST:-<unset>}:${WIFI_PORT}"
     echo "  raw HEVC port    : $PORT"
-    echo "  unified A/V port : $OBS_PORT   (OBS/TikTok source, same in every transport)"
+    echo "  unified A/V port : $OBS_PORT   (OBS source, same in every transport)"
     echo "  resolution/fps   : ${WIDTH}x${HEIGHT} @ $FPS"
     if [ "$AUTO_SIZE" = "1" ]; then
         echo "  automatic size   : read wm size at capture start (shown size is the fallback)"

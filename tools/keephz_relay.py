@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""KeepHz wireless receiver: tablet -> LAN -> OBS/TikTok Live Studio.
+"""KeepHz wireless receiver: tablet -> LAN -> OBS.
 
 The tablet dials this process and pushes the same MPEG-TS the USB path serves,
 so no adb forward is involved in the media path and the cable can go away
-mid-game. Everything else is deliberately local: consumers (OBS, TikTok Live
-Studio, ffmpeg, a recording) connect to 127.0.0.1 on --local-port, exactly as
+mid-game. Everything else is deliberately local: consumers (OBS,
+ffmpeg, a recording) connect to 127.0.0.1 on --local-port, exactly as
 they do over USB, so their configuration never has to change between modes.
 
 Standard library only, no third-party packages, no OS-specific calls: the same
@@ -40,7 +40,7 @@ PMT_PID = 0x1000
 VIDEO_PID = 0x0101
 AUDIO_PID = 0x0102
 PCR_PID = VIDEO_PID
-# A local OBS or TikTok Studio reader throttles itself: it drains greedily into
+# A local OBS reader throttles itself: it drains greedily into
 # its own buffer, then stops reading for a moment. Half a second of that used to
 # overflow the queue and hand the demuxer a stream with holes punched in it,
 # which looks identical to a broken transport. A few seconds of cushion costs
@@ -416,7 +416,7 @@ class Relay:
             self.close_sources()
             return
         server.listen(8)
-        log("[+] Local A/V endpoint for OBS/TikTok on 127.0.0.1:%d (mpegts)"
+        log("[+] Local A/V endpoint for OBS on 127.0.0.1:%d (mpegts)"
             % self.args.local_port)
         while not self.stop.is_set():
             try:
@@ -625,7 +625,7 @@ def main():
     parser.add_argument("--listen-port", type=int, default=12348,
                         help="TCP port the tablet dials (default 12348)")
     parser.add_argument("--local-port", type=int, default=12347,
-                        help="localhost TCP port OBS/TikTok connect to (default 12347, "
+                        help="localhost TCP port OBS connects to (default 12347, "
                              "same as the USB path so no source has to be reconfigured)")
     parser.add_argument("--record", metavar="FILE", default=None,
                         help="also write the received transport stream to FILE")

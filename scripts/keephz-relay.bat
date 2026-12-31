@@ -12,7 +12,7 @@ rem      scripts\keephz-relay.bat --connect 192.0.2.10:12347
 rem  Keep a recording next to the live feed:
 rem      scripts\keephz-relay.bat --record capture.ts
 rem
-rem  OBS/TikTok Live Studio then keep pointing at 127.0.0.1:12347, exactly
+rem  OBS or your streaming app then keeps pointing at 127.0.0.1:12347, exactly
 rem  like over USB: no source has to be reconfigured when the cable goes.
 rem =====================================================================
 setlocal

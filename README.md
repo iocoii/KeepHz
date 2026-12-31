@@ -22,14 +22,15 @@ Start recording on an HONOR phone or tablet and MagicOS drops the screen from 12
 
 ## Tested devices
 
-| Device | While recording with KeepHz | Same capture without the trick |
-|---|---|---|
-| **HONOR MagicPad 2**, MagicOS 10 | **120 Hz**, 120 different images per second | 60 |
-| **HONOR 200 Pro**, MagicOS 11 | **120 Hz**, 120 different images per second | 60 |
-| **HONOR 200**, MagicOS 11 | **120 Hz**, 117 different images per second | 60 |
-| **HONOR 400 Smart**, MagicOS 9 | **90 Hz**, 89 different images per second | 60 |
+| Device | While recording with KeepHz | Same capture without the trick | Tested |
+|---|---|---|---|
+| **HONOR MagicPad 2**, MagicOS 10 | **120 Hz**, 120 different images per second | 60 | by me, Dec 2026 |
+| **HONOR 200 Pro**, MagicOS 11 | **120 Hz**, 120 different images per second | 60 | by me, Dec 2026 |
+| **HONOR 200**, MagicOS 11 | **120 Hz**, 117 different images per second | 60 | by me, Dec 2026 |
+| **HONOR 400 Smart**, MagicOS 9 | **90 Hz**, 89 different images per second | 60 | by me, Dec 2026 |
+| **HONOR MagicPad 4**, MagicOS 11 | **120 FPS** at native resolution | — | community, Dec 2026 |
 
-The table comes from the [PC version](docs/PC.md), counting numbered frames: [method and data](results/devices/2026-12-25_frame-id.md).
+My results come from the [PC version](docs/PC.md), counting numbered frames: [method and data](results/devices/2026-12-25_frame-id.md). Community results are reported by users with the Android app. I don't retest every device on every release.
 
 The Android app uses the same trick. On the HONOR 200 Pro, recording at 120 FPS and native resolution for about a minute, the panel stayed at 120 Hz and the video missed 2 frames out of 6,437. On MagicOS 9 the PC version needs a permission that a normal app does not have, so the app may still drop to 60 there.
 

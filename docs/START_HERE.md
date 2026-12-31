@@ -9,7 +9,7 @@ KeepHz sends an HONOR device's screen and game audio to your PC while trying to 
 - OBS Studio if you want to stream or record through OBS (install it separately).
 - On Linux, Python 3.10 or newer. The first launch downloads FFmpeg when it is missing, for preview, recording and the browser tablet screen view; OBS can receive the stream without it.
 
-**Compatibility:** the HONOR MagicPad 2 and the HONOR 200 Pro both recorded 120 different images per second in short tests. Only the MagicPad 2 has a 30-minute test. The HONOR 200 and HONOR 400 Smart work in part. The [device table](../README.md#tested-devices) is the up-to-date list. **Run doctor** checks the prerequisites in about a minute; a pass does not guarantee capture or a steady 120 Hz, and firmware updates can change compatibility.
+**Compatibility:** the [device table](../README.md#tested-devices) lists what has been tested. Only the MagicPad 2 has a 30-minute test. **Run doctor** checks the prerequisites in about a minute; a pass does not guarantee capture or a steady 120 Hz, and firmware updates can change compatibility.
 
 ## 1. Allow USB debugging on your HONOR
 

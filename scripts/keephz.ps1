@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    KeepHz on Windows 11: HONOR MagicPad 2 -> USB -> this PC -> TikTok LIVE Studio.
+    KeepHz on Windows 11: HONOR device -> USB -> this PC -> your streaming app.
 
 .DESCRIPTION
     Windows twin of scripts/keephz.sh for the USB transport, which is the
@@ -10,14 +10,14 @@
 
     .\keephz.ps1 -Start                 start the engine (60 FPS, 10 Mbps)
     .\keephz.ps1 -Start -Fps 120        120 FPS capture (hotter, for short clips)
-    .\keephz.ps1 -Play                  open the player window TikTok LIVE Studio captures
+    .\keephz.ps1 -Play                  open a player window for apps that capture windows
     .\keephz.ps1 -Record                record HEVC + AAC and finalize an MP4
     .\keephz.ps1 -Status                last stats from the engine log
     .\keephz.ps1 -Stop                  stop the engine and restore the tablet
 
-    Why a player window: TikTok LIVE Studio has no "network stream" input, so the
+    Why a player window: some streaming apps have no "network stream" input, so the
     timestamped MPEG-TS is decoded locally and presented as a window (and as
-    desktop audio) for LIVE Studio to capture. See -Play.
+    desktop audio) for them to capture. See -Play.
 
 .NOTES
     Run from an ordinary PowerShell prompt:
@@ -32,7 +32,7 @@ param(
     [Parameter(ParameterSetName = 'Record', Mandatory = $true)][switch]$Record,
 
     [ValidateRange(1, 240)][int]$Fps = 60,
-    [int]$Bitrate = 10000000,          # 10 Mbps: what LIVE Studio and a 1080p Twitch key both like
+    [int]$Bitrate = 10000000,          # 10 Mbps: a good fit for 1080p streaming
     [int]$Width = 1920,
     [int]$Height = 1200,
     [int]$Port = 12345,                # raw HEVC, kept for measurement/preview
@@ -205,11 +205,11 @@ function Start-Engine {
 
 function Show-NextSteps {
     Write-Host ''
-    Write-Host ' [SUCCESS] engine running. Now give the feed to TikTok LIVE Studio:' -ForegroundColor Green
+    Write-Host ' [SUCCESS] engine running. Now give the feed to your streaming app:' -ForegroundColor Green
     Write-Host "    1. .\keephz.ps1 -Play          (window titled '$WindowTitle', video + audio decoded here)"
-    Write-Host     '    2. in TikTok LIVE Studio: Add Source > "Window Capture" > KeepHz'
+    Write-Host     '    2. in the streaming app: Add Source > "Window Capture" > KeepHz'
     Write-Host     '       if that source can also take app audio, enable it there; otherwise keep'
-    Write-Host     '       LIVE Studio''s own "Desktop Audio" enabled - the player outputs to it.'
+    Write-Host     '       the app''s own "Desktop Audio" enabled - the player outputs to it.'
     Write-Host     '    3. mute or headphones the TABLET speakers: the game sound now comes from this PC.'
     Write-Host     '    4. do NOT add any audio offset: PTS in the stream are already aligned.'
     Write-Host ''
